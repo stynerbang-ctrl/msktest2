@@ -122,3 +122,47 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 - 로컬(`localhost`)에서는 네이버 지도 키가 등록되지 않아 선생님 등록 목록에 **샘플 유치원 3곳**이 나올 수 있습니다.
   테스트로 샘플을 등록했다면 Workbench에서 `DELETE FROM kindergartens WHERE id = ?;`로 지우면 됩니다.
 - 보호자는 한 번에 유치원 한 곳만 신청/등록할 수 있습니다.
+
+---
+
+# 유치원 공지사항 · 행사 게시판 (DB 연동)
+
+## ⚠️ 먼저 할 일: 댓글 테이블 추가
+
+학원 DB에서 `database/add_post_comments.sql`을 **한 번** 실행하세요.
+행사 댓글을 저장할 `kindergarten_post_comments` 테이블이 새로 만들어집니다.
+(글은 기존 `kindergarten_posts` 테이블을 그대로 씁니다.)
+
+## 추가·수정된 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `database/add_post_comments.sql` | 행사 댓글 테이블 생성 |
+| `api/posts.js` | 목록·상세·작성·수정·삭제·댓글 작성/삭제 |
+| `src/lib/postApi.js` | 화면에서 위 API를 부르는 함수 + 날짜 표시 함수 |
+| `src/pages/MyKindergarten.jsx` | 제목만 보이는 목록, 상세 보기 모달, 수정/삭제, 댓글 |
+
+## 권한 (화면뿐 아니라 서버에서도 막습니다)
+
+| 기능 | 선생님 | 승인된 보호자 | 그 외 |
+|---|---|---|---|
+| 목록·내용 보기 | ✅ | ✅ | ❌ |
+| 글 작성·수정·삭제 | ✅ | ❌ | ❌ |
+| 행사 댓글 쓰기 | ✅ | ✅ | ❌ |
+| 댓글 삭제 | 모든 댓글 | 내 댓글만 | ❌ |
+
+- 공지사항에는 댓글을 달 수 없습니다.
+- 글을 삭제하면 달린 댓글도 함께 지워집니다.
+- 다른 유치원의 글은 보거나 고칠 수 없습니다.
+
+## API 정리
+
+| 요청 | 설명 |
+|---|---|
+| `GET /api/posts?action=list&type=notice` (또는 `event`) | 목록 (제목·작성자·날짜·댓글 수) |
+| `GET /api/posts?action=detail&id=` | 내용 + 댓글 |
+| `POST /api/posts?action=create` | `{ type, title, content, isPinned }` |
+| `POST /api/posts?action=update` | `{ id, title, content, isPinned }` |
+| `POST /api/posts?action=remove` | `{ id }` |
+| `POST /api/posts?action=comment` | `{ postId, content }` |
+| `POST /api/posts?action=removeComment` | `{ id }` |

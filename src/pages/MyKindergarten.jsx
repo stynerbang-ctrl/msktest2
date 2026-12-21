@@ -12,42 +12,23 @@ import {
   cancelJoin,
   reviewMember
 } from '../lib/kindergartenApi';
+import {
+  fetchPosts,
+  fetchPostDetail,
+  createPost,
+  updatePost,
+  deletePost,
+  addComment,
+  deleteComment,
+  formatDate,
+  formatDateTime
+} from '../lib/postApi';
 
 // 네이버 API 호출이 실패했을 때만 보여주는 예비 샘플 데이터
 const SAMPLE_KINDERGARTENS = [
   { id: 'k1', name: '햇살반 대형견 전문 유치원', address: '전남 순천시 조례동 124' },
   { id: 'k2', name: '포근포근 소형견 유치원', address: '전남 여수시 학동 55-2' },
   { id: 'k3', name: '해피테일 중형견 플레이 유치원', address: '전남 광양시 중동 1318' }
-];
-
-const INITIAL_NOTICES = [
-  {
-    id: 1,
-    title: '12월 겨울철 동절기 등·하원 시간 및 보온 안내',
-    date: '2026.12.10',
-    author: '이솔이 선생님',
-    pinned: true,
-    content: '날씨가 많이 쌀쌀해졌습니다. 야외 잔디밭 활동 시 체온이 떨어지지 않도록 따뜻한 외투를 함께 챙겨 보내주세요.'
-  }
-];
-
-const INITIAL_EVENTS = [
-  {
-    id: 101,
-    title: '🎄 2026 멍멍 크리스마스 파티 & 산타 포토존',
-    date: '2026.12.09',
-    author: '이솔이 선생님',
-    pinned: true,
-    content: '12월 24일(목) 유치원에서 크리스마스 파티가 열립니다! 기념 촬영과 수제 간식 파티가 준비되어 있습니다.'
-  },
-  {
-    id: 102,
-    title: '🏅 1월 신년 멍멍 반장선거 안내',
-    date: '2026.12.15',
-    author: '김하늘 원장선생님',
-    pinned: false,
-    content: '새해 첫 주에 반장선거와 미니 운동회가 열립니다. 보호자님들의 많은 참여 부탁드립니다.'
-  }
 ];
 
 const INITIAL_RECORDS = {
@@ -103,8 +84,11 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [activeTab, setActiveTab] = useState('notice');
 
   // 공지사항 / 행사 상태
-  const [notices, setNotices] = useState(INITIAL_NOTICES);
-  const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [posts, setPosts] = useState([]); // 현재 탭(공지/행사) 글 목록
+  const [postsLoading, setPostsLoading] = useState(false);
+  const [editingPostId, setEditingPostId] = useState(null); // null이면 새 글, 숫자면 수정
+  const [detail, setDetail] = useState(null); // 상세 보기 { post, comments }
+  const [commentInput, setCommentInput] = useState('');
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostContent, setNewPostContent] = useState('');
   const [newPostPinned, setNewPostPinned] = useState(false);
@@ -249,28 +233,125 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       prev.includes(dogId) ? prev.filter((id) => id !== dogId) : [...prev, dogId]
     );
 
-  const handleCreatePost = (e) => {
-    e.preventDefault();
-    if (!newPostTitle.trim() || !newPostContent.trim()) return;
-    const item = {
-      id: Date.now(),
-      title: newPostTitle,
-      content: newPostContent,
-      date: new Date().toISOString().slice(0, 10).replaceAll('-', '.'),
-      author: userInfo.nickname,
-      pinned: newPostPinned
-    };
-    if (activeTab === 'notice') {
-      setNotices((prev) => [item, ...prev]);
-      showToast('📢 공지사항이 등록되었습니다.');
-    } else {
-      setEvents((prev) => [item, ...prev]);
-      showToast('🎉 행사 안내가 등록되었습니다.');
+  // ---------- 공지사항 / 행사 게시판 ----------
+  const boardType = activeTab === 'event' ? 'event' : 'notice';
+
+  const loadPosts = useCallback(async (type) => {
+    setPostsLoading(true);
+    try {
+      const data = await fetchPosts(type);
+      setPosts(data.items);
+    } catch (err) {
+      setPosts([]);
+      showToast(err.message);
+    } finally {
+      setPostsLoading(false);
     }
+  }, []);
+
+  // 등록된 상태에서 공지/행사 탭을 누를 때마다 목록 불러오기
+  useEffect(() => {
+    if (!isRegistered || (activeTab !== 'notice' && activeTab !== 'event')) return;
+    loadPosts(activeTab);
+  }, [isRegistered, activeTab, loadPosts]);
+
+  const openDetail = async (postId) => {
+    try {
+      const data = await fetchPostDetail(postId);
+      setDetail(data);
+      setCommentInput('');
+    } catch (err) {
+      showToast(err.message);
+      loadPosts(boardType);
+    }
+  };
+
+  const openWriteModal = () => {
+    setEditingPostId(null);
     setNewPostTitle('');
     setNewPostContent('');
     setNewPostPinned(false);
-    setIsPostModalOpen(false);
+    setIsPostModalOpen(true);
+  };
+
+  const openEditModal = () => {
+    const p = detail.post;
+    setEditingPostId(p.id);
+    setNewPostTitle(p.title);
+    setNewPostContent(p.content);
+    setNewPostPinned(Boolean(p.is_pinned));
+    setDetail(null);
+    setIsPostModalOpen(true);
+  };
+
+  // 새 글 저장 / 수정 저장
+  const handleSavePost = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    if (!newPostTitle.trim() || !newPostContent.trim()) {
+      showToast('제목과 내용을 입력해 주세요.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = editingPostId
+        ? await updatePost(editingPostId, newPostTitle, newPostContent, newPostPinned)
+        : await createPost(boardType, newPostTitle, newPostContent, newPostPinned);
+      showToast(data.message);
+      setIsPostModalOpen(false);
+      await loadPosts(boardType);
+      if (editingPostId) await openDetail(editingPostId); // 수정 후 바뀐 내용 다시 보여주기
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePost = async () => {
+    if (busy || !window.confirm('이 글을 삭제할까요? 삭제하면 되돌릴 수 없습니다.')) return;
+    setBusy(true);
+    try {
+      const data = await deletePost(detail.post.id);
+      showToast(data.message);
+      setDetail(null);
+      await loadPosts(boardType);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (busy || !commentInput.trim()) return;
+    setBusy(true);
+    try {
+      await addComment(detail.post.id, commentInput);
+      setCommentInput('');
+      await openDetail(detail.post.id);
+      loadPosts(boardType); // 목록의 댓글 수 갱신
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (busy || !window.confirm('댓글을 삭제할까요?')) return;
+    setBusy(true);
+    try {
+      const data = await deleteComment(commentId);
+      showToast(data.message);
+      await openDetail(detail.post.id);
+      loadPosts(boardType);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleSendChat = (e) => {
@@ -493,7 +574,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 </h2>
                 {role === 'teacher' && (
                   <button
-                    onClick={() => setIsPostModalOpen(true)}
+                    onClick={openWriteModal}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
                   >
                     <Icon name="plus" className="w-3.5 h-3.5" />
@@ -502,21 +583,41 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 )}
               </div>
 
-              {(activeTab === 'notice' ? notices : events)
-                .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-                .map((post) => (
-                  <div key={post.id} className="bg-white p-4 rounded-2xl border border-amber-100 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-extrabold text-amber-700">
-                        {post.pinned ? '📌 필독(상단고정)' : '일반'}
-                      </span>
-                      <span className="text-[11px] text-gray-400">{post.date}</span>
-                    </div>
-                    <h3 className="text-sm font-extrabold text-gray-900">{post.title}</h3>
-                    <p className="text-xs text-gray-600 leading-relaxed">{post.content}</p>
-                    <div className="text-[11px] text-gray-400 pt-1">작성자: {post.author}</div>
-                  </div>
-                ))}
+              {postsLoading && (
+                <div className="py-10 text-center text-xs text-gray-400">불러오는 중...</div>
+              )}
+              {!postsLoading && posts.length === 0 && (
+                <div className="py-10 text-center text-xs text-gray-400">
+                  {activeTab === 'notice' ? '등록된 공지사항이 없습니다.' : '등록된 행사 안내가 없습니다.'}
+                </div>
+              )}
+              {!postsLoading && posts.length > 0 && (
+                <div className="bg-white rounded-2xl border border-amber-100 divide-y divide-amber-50">
+                  {posts.map((post) => (
+                    <button
+                      key={post.id}
+                      onClick={() => openDetail(post.id)}
+                      className="w-full text-left px-4 py-3 hover:bg-amber-50/60 space-y-1"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        {post.is_pinned ? (
+                          <span className="shrink-0 text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md">
+                            📌 필독
+                          </span>
+                        ) : null}
+                        <span className="text-xs font-extrabold text-gray-900 truncate">{post.title}</span>
+                        {activeTab === 'event' && post.comment_count > 0 && (
+                          <span className="shrink-0 text-[11px] font-extrabold text-amber-600">[{post.comment_count}]</span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-gray-400">
+                        <span>작성자: {post.author_nickname}</span>
+                        <span>{formatDate(post.created_at)}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -942,12 +1043,118 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         </div>
       )}
 
+      {/* 공지사항/행사 상세 보기 모달 */}
+      {detail && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-[390px] max-h-[85vh] rounded-3xl p-5 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1 min-w-0">
+                <div className="text-[10px] font-extrabold text-amber-700">
+                  {detail.post.post_type === 'notice' ? '📢 공지사항' : '🎉 행사 안내'}
+                  {detail.post.is_pinned ? ' · 📌 필독' : ''}
+                </div>
+                <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
+                <div className="text-[11px] text-gray-400">
+                  {detail.post.author_nickname} · {formatDate(detail.post.created_at)}
+                  {detail.post.updated_at !== detail.post.created_at && ' (수정됨)'}
+                </div>
+              </div>
+              <button onClick={() => setDetail(null)} className="shrink-0">
+                <Icon name="x" className="w-5 h-5 text-gray-500" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-4 flex-1">
+              <p className="text-xs text-gray-700 leading-relaxed whitespace-pre-wrap break-words">
+                {detail.post.content}
+              </p>
+
+              {/* 행사 글: 댓글 */}
+              {detail.post.post_type === 'event' && (
+                <div className="border-t border-amber-100 pt-3 space-y-2">
+                  <div className="text-[11px] font-extrabold text-amber-900">
+                    💬 댓글 {detail.comments.length}
+                  </div>
+                  {detail.comments.length === 0 && (
+                    <div className="text-[11px] text-gray-400">첫 댓글을 남겨 보세요.</div>
+                  )}
+                  {detail.comments.map((c) => (
+                    <div key={c.id} className="bg-amber-50/70 rounded-xl px-3 py-2 text-xs space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold text-gray-800">
+                          {c.author_role === 'teacher' ? '👩‍🏫 ' : '🐶 '}
+                          {c.author_nickname}
+                        </span>
+                        <span className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
+                          {formatDateTime(c.created_at)}
+                          {c.canDelete && (
+                            <button
+                              onClick={() => handleDeleteComment(c.id)}
+                              className="text-red-400 font-bold"
+                            >
+                              삭제
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      <div className="text-gray-700 whitespace-pre-wrap break-words">{c.content}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {detail.post.post_type === 'event' && (
+              <form onSubmit={handleAddComment} className="flex gap-2">
+                <input
+                  type="text"
+                  value={commentInput}
+                  onChange={(e) => setCommentInput(e.target.value)}
+                  placeholder="댓글을 입력하세요"
+                  maxLength={1000}
+                  className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-200 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !commentInput.trim()}
+                  className="px-4 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-50"
+                >
+                  등록
+                </button>
+              </form>
+            )}
+
+            {/* 선생님만: 수정 / 삭제 */}
+            {role === 'teacher' && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={handleDeletePost}
+                  disabled={busy}
+                  className="py-2.5 rounded-xl bg-gray-100 text-red-500 text-xs font-extrabold"
+                >
+                  삭제
+                </button>
+                <button
+                  onClick={openEditModal}
+                  disabled={busy}
+                  className="py-2.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
+                >
+                  수정
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 공지사항/행사 작성 모달 */}
       {isPostModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleCreatePost} className="bg-white w-full max-w-[390px] rounded-3xl p-5 space-y-3">
+          <form onSubmit={handleSavePost} className="bg-white w-full max-w-[390px] rounded-3xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold">{activeTab === 'notice' ? '공지사항 작성' : '행사 안내 작성'}</h3>
+              <h3 className="text-sm font-extrabold">
+                {activeTab === 'notice' ? '공지사항' : '행사 안내'} {editingPostId ? '수정' : '작성'}
+              </h3>
               <button type="button" onClick={() => setIsPostModalOpen(false)}>
                 <Icon name="x" className="w-5 h-5 text-gray-500" />
               </button>
@@ -974,8 +1181,12 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               placeholder="내용을 입력하세요"
               className="w-full p-3 rounded-xl border border-gray-200 text-xs"
             />
-            <button type="submit" className="w-full py-3 rounded-xl bg-amber-500 text-white text-xs font-extrabold">
-              등록하기
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full py-3 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-60"
+            >
+              {busy ? '저장 중...' : editingPostId ? '수정하기' : '등록하기'}
             </button>
           </form>
         </div>
