@@ -1,6 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import { fetchNearbyKindergartens, formatDistance } from '../lib/naverPlaces';
+import { formatPhone } from '../lib/authApi';
+import {
+  fetchMyKindergarten,
+  searchKindergartens,
+  fetchMembers,
+  registerKindergarten,
+  joinKindergarten,
+  cancelJoin,
+  reviewMember
+} from '../lib/kindergartenApi';
 
 // 네이버 API 호출이 실패했을 때만 보여주는 예비 샘플 데이터
 const SAMPLE_KINDERGARTENS = [
@@ -61,10 +72,24 @@ const INITIAL_RECORDS = {
 };
 
 export default function MyKindergarten({ role, userInfo, showToast }) {
-  // 유치원 등록 상태: none | pending | approved
-  const [ownerStatus, setOwnerStatus] = useState('none');
-  const [teacherRegistered, setTeacherRegistered] = useState(false);
-  const [selectedKindergarten, setSelectedKindergarten] = useState(null);
+  const navigate = useNavigate();
+
+  // ---------- DB에서 불러오는 유치원 상태 ----------
+  const [kgLoading, setKgLoading] = useState(true);
+  const [myKindergarten, setMyKindergarten] = useState(null); // 선생님: 내 유치원 / 보호자: 신청한 유치원
+  const [ownerStatus, setOwnerStatus] = useState('none'); // 보호자: none | pending | approved | rejected
+  const [myKgDogs, setMyKgDogs] = useState([]); // 보호자: 유치원에 보낸 내 반려견
+  const [pendingCount, setPendingCount] = useState(0); // 선생님: 대기 중인 신청 수
+  const [members, setMembers] = useState([]); // 선생님: 신청/회원 목록
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [busy, setBusy] = useState(false); // 버튼 연속 클릭 방지
+
+  // 보호자 신청 모달용
+  const [registeredKgs, setRegisteredKgs] = useState([]);
+  const [registeredLoading, setRegisteredLoading] = useState(false);
+  const [pickedKg, setPickedKg] = useState(null);
+  const [pickedDogIds, setPickedDogIds] = useState([]);
+
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [nearbyKgs, setNearbyKgs] = useState([]);
@@ -72,7 +97,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [nearbyError, setNearbyError] = useState('');
   const [nearbyArea, setNearbyArea] = useState('');
   const [nearbyReloadKey, setNearbyReloadKey] = useState(0);
-  const [hasNewRequest, setHasNewRequest] = useState(true);
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
 
   // 상단 4개 탭: notice | event | diary | photo
@@ -94,7 +118,86 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [diaryKeywords, setDiaryKeywords] = useState('공놀이, 간식, 친구들');
   const touchStartX = useRef(null);
 
-  const isRegistered = role === 'teacher' ? teacherRegistered : ownerStatus === 'approved';
+  const isRegistered = role === 'teacher' ? Boolean(myKindergarten) : ownerStatus === 'approved';
+
+  // ---------- 내 유치원 상태 불러오기 ----------
+  const loadMine = useCallback(async () => {
+    if (!userInfo.loggedIn) {
+      setKgLoading(false);
+      return;
+    }
+    setKgLoading(true);
+    try {
+      const data = await fetchMyKindergarten();
+      setMyKindergarten(data.kindergarten);
+      if (data.role === 'teacher') {
+        setPendingCount(data.pendingCount);
+      } else {
+        setOwnerStatus(data.status);
+        setMyKgDogs(data.dogs);
+      }
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setKgLoading(false);
+    }
+  }, [userInfo.loggedIn, userInfo.id]);
+
+  useEffect(() => {
+    loadMine();
+  }, [loadMine]);
+
+  // ---------- 선생님: 신청/회원 목록 ----------
+  const openMembersModal = async () => {
+    setIsRequestModalOpen(true);
+    setMembersLoading(true);
+    try {
+      const data = await fetchMembers();
+      setMembers(data.items);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setMembersLoading(false);
+    }
+  };
+
+  const handleReview = async (memberId, decision) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await reviewMember(memberId, decision);
+      showToast(data.message);
+      const list = await fetchMembers();
+      setMembers(list.items);
+      setPendingCount(list.items.filter((m) => m.status === 'pending').length);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // ---------- 보호자: 신청 취소 ----------
+  const handleCancelJoin = async () => {
+    if (busy || !window.confirm('유치원 등록 신청을 취소할까요?')) return;
+    setBusy(true);
+    try {
+      const data = await cancelJoin();
+      showToast(data.message);
+      await loadMine();
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openSearchModal = () => {
+    setSearchText('');
+    setPickedKg(null);
+    setPickedDogIds((userInfo.dogs || []).map((d) => d.id)); // 기본: 모든 반려견 선택
+    setIsSearchModalOpen(true);
+  };
   const currentRecord = records[selectedDate] || {
     date: selectedDate,
     weather: '☀️ 맑음',
@@ -104,18 +207,47 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     diary: null
   };
 
-  const handleSelectKindergarten = (k) => {
-    setSelectedKindergarten(k);
-    setIsSearchModalOpen(false);
-    if (role === 'teacher') {
-      setTeacherRegistered(true);
+  // 선생님: 네이버 검색 결과에서 유치원을 골라 DB에 등록
+  const handleRegisterKindergarten = async (k) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await registerKindergarten(k);
+      setMyKindergarten(data.kindergarten);
+      setPendingCount(0);
+      setIsSearchModalOpen(false);
       showToast(`🏫 '${k.name}' 등록이 완료되었습니다!`);
-    } else {
-      setOwnerStatus('pending');
-      setHasNewRequest(true);
-      showToast(`📨 '${k.name}'에 등록 신청을 보냈습니다.`);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
     }
   };
+
+  // 보호자: 고른 유치원에 반려견과 함께 신청
+  const handleJoin = async () => {
+    if (busy || !pickedKg) return;
+    if (pickedDogIds.length === 0) {
+      showToast('유치원에 보낼 반려견을 한 마리 이상 선택해 주세요.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = await joinKindergarten(pickedKg.id, pickedDogIds);
+      setIsSearchModalOpen(false);
+      showToast(`📨 ${data.message}`);
+      await loadMine();
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleDog = (dogId) =>
+    setPickedDogIds((prev) =>
+      prev.includes(dogId) ? prev.filter((id) => id !== dogId) : [...prev, dogId]
+    );
 
   const handleCreatePost = (e) => {
     e.preventDefault();
@@ -181,7 +313,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
 
   // 모달이 열릴 때 내 주변 실제 유치원 5곳을 네이버 API로 불러옵니다.
   useEffect(() => {
-    if (!isSearchModalOpen) return;
+    if (!isSearchModalOpen || role !== 'teacher') return;
     let cancelled = false;
     setNearbyLoading(true);
     setNearbyError('');
@@ -201,7 +333,21 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         if (!cancelled) setNearbyLoading(false);
       });
     return () => { cancelled = true; };
-  }, [isSearchModalOpen, nearbyReloadKey, userInfo.address]);
+  }, [isSearchModalOpen, nearbyReloadKey, userInfo.address, role]);
+
+  // 보호자: 선생님이 등록한 유치원을 검색 (입력 후 0.3초 뒤 검색)
+  useEffect(() => {
+    if (!isSearchModalOpen || role !== 'owner') return;
+    let cancelled = false;
+    setRegisteredLoading(true);
+    const timer = setTimeout(() => {
+      searchKindergartens(searchText)
+        .then((data) => { if (!cancelled) setRegisteredKgs(data.items); })
+        .catch((err) => { if (!cancelled) showToast(err.message); })
+        .finally(() => { if (!cancelled) setRegisteredLoading(false); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [isSearchModalOpen, searchText, role]);
 
   // 검색 실패 시에만 샘플 목록으로 대체
   const kindergartenPool = nearbyError && !nearbyKgs.length ? SAMPLE_KINDERGARTENS : nearbyKgs;
@@ -238,19 +384,53 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         </div>
       </div>
 
-      {/* 선생님 전용: 새로운 등록 신청 알림 박스 */}
-      {role === 'teacher' && teacherRegistered && hasNewRequest && (
+      {/* 선생님 전용: 내 유치원 이름 + 회원 관리 / 새 신청 알림 */}
+      {userInfo.loggedIn && role === 'teacher' && myKindergarten && (
         <button
-          onClick={() => setIsRequestModalOpen(true)}
-          className="mx-4 mt-3 w-[calc(100%-2rem)] bg-amber-50 border border-amber-300 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs font-extrabold text-amber-950"
+          onClick={openMembersModal}
+          className={`mx-4 mt-3 w-[calc(100%-2rem)] rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs font-extrabold ${
+            pendingCount > 0
+              ? 'bg-amber-50 border border-amber-300 text-amber-950'
+              : 'bg-white border border-amber-100 text-gray-700'
+          }`}
         >
-          <span>🔔 새로운 등록 신청이 있습니다</span>
-          <span className="text-amber-700">확인하기 →</span>
+          <span>
+            {pendingCount > 0
+              ? `🔔 새로운 등록 신청 ${pendingCount}건`
+              : `🏫 ${myKindergarten.name}`}
+          </span>
+          <span className="text-amber-700">회원 관리 →</span>
         </button>
       )}
 
-      {/* 미등록 상태 화면 */}
-      {!isRegistered ? (
+      {/* 보호자: 승인된 유치원 이름 */}
+      {userInfo.loggedIn && role === 'owner' && ownerStatus === 'approved' && myKindergarten && (
+        <div className="mx-4 mt-3 rounded-2xl px-4 py-2.5 bg-white border border-amber-100 text-xs font-extrabold text-gray-700">
+          🏫 {myKindergarten.name}
+          <span className="ml-1 text-[11px] font-bold text-amber-700">
+            ({myKgDogs.map((d) => d.name).join(', ')})
+          </span>
+        </div>
+      )}
+
+      {/* 로그인 안 했을 때 / 불러오는 중 / 미등록 상태 화면 */}
+      {!userInfo.loggedIn ? (
+        <div className="px-6 py-20 text-center space-y-4">
+          <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-100 flex items-center justify-center text-4xl">
+            🔒
+          </div>
+          <h2 className="text-base font-extrabold text-gray-900">로그인이 필요합니다</h2>
+          <p className="text-xs text-gray-500">내 유치원은 회원가입 후 이용할 수 있어요.</p>
+          <button
+            onClick={() => navigate('/login')}
+            className="px-5 py-3 rounded-2xl bg-amber-500 text-white font-extrabold text-sm shadow-md"
+          >
+            로그인 / 회원가입
+          </button>
+        </div>
+      ) : kgLoading ? (
+        <div className="py-24 text-center text-xs text-gray-400">불러오는 중...</div>
+      ) : !isRegistered ? (
         <div className="px-6 py-20 text-center space-y-4">
           <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-100 flex items-center justify-center text-4xl">
             🏫
@@ -259,26 +439,41 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
             <>
               <h2 className="text-base font-extrabold text-gray-900">유치원 등록 신청 중</h2>
               <p className="text-xs text-gray-500">
-                <strong>{selectedKindergarten?.name}</strong> 선생님의 승인을 기다리고 있습니다.
+                <strong>{myKindergarten?.name}</strong> 선생님의 승인을 기다리고 있습니다.
+                <br />
+                신청한 반려견: {myKgDogs.map((d) => d.name).join(', ')}
               </p>
-              <button
-                onClick={() => {
-                  setOwnerStatus('approved');
-                  showToast('✅ 테스트용: 선생님 승인이 완료된 상태로 전환되었습니다!');
-                }}
-                className="px-4 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold"
-              >
-                (테스트) 승인 완료 처리하기
-              </button>
+              <div className="flex justify-center gap-2">
+                <button
+                  onClick={loadMine}
+                  className="px-4 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold"
+                >
+                  승인 여부 새로고침
+                </button>
+                <button
+                  onClick={handleCancelJoin}
+                  disabled={busy}
+                  className="px-4 py-2 rounded-xl bg-gray-100 text-gray-600 text-xs font-bold"
+                >
+                  신청 취소
+                </button>
+              </div>
             </>
           ) : (
             <>
+              {role === 'owner' && ownerStatus === 'rejected' && (
+                <div className="text-[11px] text-red-500 font-bold bg-red-50 rounded-xl p-2.5">
+                  '{myKindergarten?.name}' 등록 신청이 거부되었습니다. 다시 신청할 수 있어요.
+                </div>
+              )}
               <h2 className="text-base font-extrabold text-gray-900">내 유치원을 등록해주세요</h2>
               <p className="text-xs text-gray-500">
-                유치원을 등록하면 공지사항, 행사, 그림일기, 사진 메뉴를 이용할 수 있습니다.
+                {role === 'teacher'
+                  ? '유치원을 등록하면 보호자들이 등록 신청을 보낼 수 있어요.'
+                  : '선생님이 등록한 유치원에 신청하고, 승인되면 공지사항·행사·그림일기·사진 메뉴를 이용할 수 있어요.'}
               </p>
               <button
-                onClick={() => setIsSearchModalOpen(true)}
+                onClick={openSearchModal}
                 className="inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow-md"
               >
                 <Icon name="plus" className="w-4 h-4" />
@@ -526,94 +721,222 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-[390px] rounded-3xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-gray-900">🏫 유치원 검색</h3>
+              <h3 className="text-sm font-extrabold text-gray-900">
+                {role === 'teacher' ? '🏫 내 유치원 등록' : pickedKg ? '🐶 보낼 반려견 선택' : '🏫 유치원 등록 신청'}
+              </h3>
               <button onClick={() => setIsSearchModalOpen(false)}>
                 <Icon name="x" className="w-5 h-5 text-gray-500" />
               </button>
             </div>
-            <input
-              type="text"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="유치원 이름 또는 주소 검색"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs"
-            />
-            <div className="text-[10px] text-gray-500 px-1">
-              {nearbyLoading
-                ? '📍 내 주변 유치원을 찾고 있어요...'
-                : nearbyError && !nearbyKgs.length
-                  ? '샘플 유치원 목록입니다.'
-                  : `📍 ${nearbyArea} 주변 유치원 ${nearbyKgs.length}곳 (가까운 순)`}
-            </div>
-            {!nearbyLoading && nearbyError && (
-              <div className="text-[11px] text-amber-700 bg-amber-50 rounded-xl p-2.5 space-y-1">
-                <div>{nearbyError}</div>
-                <button
-                  onClick={() => setNearbyReloadKey((n) => n + 1)}
-                  className="font-extrabold text-amber-800"
-                >
-                  다시 불러오기
-                </button>
-              </div>
-            )}
-            <div className="space-y-2 max-h-56 overflow-y-auto">
-              {nearbyLoading && (
-                <div className="py-8 text-center text-xs text-gray-400">불러오는 중...</div>
-              )}
-              {!nearbyLoading && filteredKindergartens.map((k) => (
-                <button
-                  key={k.id}
-                  onClick={() => handleSelectKindergarten(k)}
-                  className="w-full text-left p-3 rounded-2xl border border-amber-100 hover:bg-amber-50"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
-                    {k.distance != null && (
-                      <span className="text-[11px] font-extrabold text-amber-600 shrink-0">{formatDistance(k.distance)}</span>
-                    )}
+
+            {/* ----- 선생님: 네이버 검색으로 찾은 실제 유치원 중 선택 ----- */}
+            {role === 'teacher' && (
+              <>
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="유치원 이름 또는 주소 검색"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs"
+                />
+                <div className="text-[10px] text-gray-500 px-1">
+                  {nearbyLoading
+                    ? '📍 내 주변 유치원을 찾고 있어요...'
+                    : nearbyError && !nearbyKgs.length
+                      ? '샘플 유치원 목록입니다.'
+                      : `📍 ${nearbyArea} 주변 유치원 ${nearbyKgs.length}곳 (가까운 순)`}
+                </div>
+                {!nearbyLoading && nearbyError && (
+                  <div className="text-[11px] text-amber-700 bg-amber-50 rounded-xl p-2.5 space-y-1">
+                    <div>{nearbyError}</div>
+                    <button
+                      onClick={() => setNearbyReloadKey((n) => n + 1)}
+                      className="font-extrabold text-amber-800"
+                    >
+                      다시 불러오기
+                    </button>
                   </div>
-                  <div className="text-[11px] text-gray-500">{k.address}</div>
-                  {k.phone && <div className="text-[10px] text-gray-400 mt-0.5">☎ {k.phone}</div>}
-                </button>
-              ))}
-              {!nearbyLoading && filteredKindergartens.length === 0 && (
-                <div className="py-6 text-center text-xs text-gray-400">검색 결과가 없습니다.</div>
-              )}
-            </div>
+                )}
+                <div className="space-y-2 max-h-56 overflow-y-auto">
+                  {nearbyLoading && (
+                    <div className="py-8 text-center text-xs text-gray-400">불러오는 중...</div>
+                  )}
+                  {!nearbyLoading && filteredKindergartens.map((k) => (
+                    <button
+                      key={k.id}
+                      disabled={busy}
+                      onClick={() => handleRegisterKindergarten(k)}
+                      className="w-full text-left p-3 rounded-2xl border border-amber-100 hover:bg-amber-50 disabled:opacity-60"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
+                        {k.distance != null && (
+                          <span className="text-[11px] font-extrabold text-amber-600 shrink-0">{formatDistance(k.distance)}</span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-gray-500">{k.address}</div>
+                      {k.phone && <div className="text-[10px] text-gray-400 mt-0.5">☎ {k.phone}</div>}
+                    </button>
+                  ))}
+                  {!nearbyLoading && filteredKindergartens.length === 0 && (
+                    <div className="py-6 text-center text-xs text-gray-400">검색 결과가 없습니다.</div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* ----- 보호자 1단계: 선생님이 등록한 유치원 중 선택 ----- */}
+            {role === 'owner' && !pickedKg && (
+              <>
+                <input
+                  type="text"
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  placeholder="유치원 이름 또는 주소 검색"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs"
+                />
+                <div className="text-[10px] text-gray-500 px-1">
+                  선생님이 멍세권에 등록한 유치원만 보여요.
+                </div>
+                <div className="space-y-2 max-h-56 overflow-y-auto">
+                  {registeredLoading && (
+                    <div className="py-8 text-center text-xs text-gray-400">불러오는 중...</div>
+                  )}
+                  {!registeredLoading && registeredKgs.map((k) => (
+                    <button
+                      key={k.id}
+                      onClick={() => setPickedKg(k)}
+                      className="w-full text-left p-3 rounded-2xl border border-amber-100 hover:bg-amber-50"
+                    >
+                      <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
+                      <div className="text-[11px] text-gray-500">{k.address}</div>
+                      <div className="text-[10px] text-gray-400 mt-0.5">👩‍🏫 {k.teacher_nickname}</div>
+                    </button>
+                  ))}
+                  {!registeredLoading && registeredKgs.length === 0 && (
+                    <div className="py-6 text-center text-xs text-gray-400">
+                      등록된 유치원이 없습니다.
+                      <br />
+                      유치원 선생님께 멍세권 가입을 요청해 보세요.
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* ----- 보호자 2단계: 보낼 반려견 선택 ----- */}
+            {role === 'owner' && pickedKg && (
+              <>
+                <div className="bg-amber-50 rounded-2xl p-3 text-xs">
+                  <div className="font-extrabold text-gray-900">{pickedKg.name}</div>
+                  <div className="text-[11px] text-gray-500">{pickedKg.address}</div>
+                </div>
+                <div className="text-[11px] font-extrabold text-amber-900">이 유치원에 다니는 반려견을 선택하세요</div>
+                <div className="space-y-2">
+                  {(userInfo.dogs || []).map((dog) => (
+                    <label
+                      key={dog.id}
+                      className={`flex items-center gap-2 p-3 rounded-2xl border text-xs cursor-pointer ${
+                        pickedDogIds.includes(dog.id) ? 'border-amber-500 bg-amber-50' : 'border-gray-200'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={pickedDogIds.includes(dog.id)}
+                        onChange={() => toggleDog(dog.id)}
+                      />
+                      <span className="font-bold">🐾 {dog.name}</span>
+                      <span className="text-gray-500">({dog.breed})</span>
+                    </label>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setPickedKg(null)}
+                    className="py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-extrabold"
+                  >
+                    다른 유치원
+                  </button>
+                  <button
+                    onClick={handleJoin}
+                    disabled={busy}
+                    className="py-2.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-60"
+                  >
+                    {busy ? '신청 중...' : '등록 신청'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
 
-      {/* 선생님용 신청 승인/거부 모달 */}
+      {/* 선생님용 회원 관리 (신청 승인/거부) 모달 */}
       {isRequestModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-[360px] rounded-3xl p-5 space-y-4">
-            <h3 className="text-sm font-extrabold text-gray-900">새로운 유치원 등록 신청</h3>
-            <div className="bg-amber-50 p-3.5 rounded-2xl text-xs space-y-1">
-              <div><strong>보호자 이름:</strong> 김민지 (보리 보호자님)</div>
-              <div><strong>반려견 이름:</strong> 보리 (골든리트리버)</div>
+          <div className="bg-white w-full max-w-[390px] rounded-3xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-gray-900">회원 관리</h3>
+              <button onClick={() => setIsRequestModalOpen(false)}>
+                <Icon name="x" className="w-5 h-5 text-gray-500" />
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => {
-                  setHasNewRequest(false);
-                  setIsRequestModalOpen(false);
-                  showToast('거부 처리되었습니다.');
-                }}
-                className="py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-extrabold"
-              >
-                거부
-              </button>
-              <button
-                onClick={() => {
-                  setHasNewRequest(false);
-                  setIsRequestModalOpen(false);
-                  showToast('✅ 승인 완료! 보호자가 내 유치원 메뉴를 이용할 수 있습니다.');
-                }}
-                className="py-2.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
-              >
-                승인
-              </button>
+
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+              {membersLoading && (
+                <div className="py-8 text-center text-xs text-gray-400">불러오는 중...</div>
+              )}
+
+              {!membersLoading && (
+                <>
+                  <div className="text-[11px] font-extrabold text-amber-900">
+                    승인 대기 ({members.filter((m) => m.status === 'pending').length})
+                  </div>
+                  {members.filter((m) => m.status === 'pending').length === 0 && (
+                    <div className="py-3 text-center text-xs text-gray-400">대기 중인 신청이 없습니다.</div>
+                  )}
+                  {members.filter((m) => m.status === 'pending').map((m) => (
+                    <div key={m.memberId} className="bg-amber-50 p-3.5 rounded-2xl text-xs space-y-2">
+                      <div>
+                        <strong>{m.name}</strong> ({m.nickname}) · {formatPhone(m.phone)}
+                      </div>
+                      <div className="text-gray-600">
+                        🐾 {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          disabled={busy}
+                          onClick={() => handleReview(m.memberId, 'reject')}
+                          className="py-2 rounded-xl bg-white border border-gray-200 text-gray-700 font-extrabold"
+                        >
+                          거부
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => handleReview(m.memberId, 'approve')}
+                          className="py-2 rounded-xl bg-amber-500 text-white font-extrabold"
+                        >
+                          승인
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="pt-2 text-[11px] font-extrabold text-amber-900">
+                    우리 유치원 회원 ({members.filter((m) => m.status === 'approved').length})
+                  </div>
+                  {members.filter((m) => m.status === 'approved').map((m) => (
+                    <div key={m.memberId} className="p-3 rounded-2xl border border-gray-100 text-xs">
+                      <div>
+                        <strong>{m.name}</strong> ({m.nickname}) · {formatPhone(m.phone)}
+                      </div>
+                      <div className="text-gray-600">
+                        🐾 {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
             </div>
           </div>
         </div>

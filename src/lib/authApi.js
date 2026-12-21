@@ -1,7 +1,7 @@
 // 회원가입 / 로그인 서버(api/auth/*) 호출 함수 모음
 const TOKEN_KEY = 'msk_token';
 
-async function request(url, options = {}) {
+export async function request(url, options = {}) {
   const token = localStorage.getItem(TOKEN_KEY);
   const response = await fetch(url, {
     ...options,

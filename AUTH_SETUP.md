@@ -78,3 +78,47 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 ```
 
 화면에서 호출할 때는 `Authorization: Bearer <토큰>` 헤더를 붙여야 합니다. (`src/lib/authApi.js`의 `request` 함수 참고)
+
+---
+
+# 유치원 등록 · 승인 (DB 연동)
+
+## 추가·수정된 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `api/kindergartens.js` | 유치원 등록·검색·신청·취소·승인/거부 (한 파일에 `?action=`으로 구분) |
+| `src/lib/kindergartenApi.js` | 화면에서 위 API를 부르는 함수 |
+| `src/lib/authApi.js` | `request` 함수를 다른 파일에서도 쓰도록 export |
+| `src/pages/MyKindergarten.jsx` | 가짜 상태 대신 DB 상태로 동작, 회원 관리 모달 |
+
+> Vercel 무료(Hobby) 요금제는 배포당 서버 함수 개수에 제한이 있어서, 기능마다 파일을 만들지 않고
+> 한 파일에 모았습니다. 앞으로 공지사항·사진·커뮤니티도 `api/posts.js`처럼 묶어서 만드는 걸 추천합니다.
+
+## 흐름과 저장되는 테이블
+
+1. **선생님 유치원 등록**: 네이버 검색 결과에서 선택 → `kindergartens` (선생님 1명당 1곳)
+2. **보호자 신청**: 선생님이 등록한 유치원만 검색 가능 → 보낼 반려견 선택
+   → `kindergarten_members` (status = `pending`) + `kindergarten_dogs`
+3. **선생님 승인/거부**: 상단 "회원 관리" → `approved` 또는 `rejected`
+   - 거부하면 `kindergarten_dogs`에서 그 보호자의 반려견도 지워집니다.
+   - 보호자는 거부된 뒤 다시 신청할 수 있고, 대기 중일 때는 신청을 취소할 수 있습니다.
+4. 승인되면 보호자 화면에 공지사항·행사·그림일기·사진 탭이 열립니다.
+
+## API 정리 (모두 로그인 토큰 필요)
+
+| 요청 | 누가 | 설명 |
+|---|---|---|
+| `GET /api/kindergartens?action=mine` | 모두 | 내 유치원 / 신청 상태 |
+| `GET /api/kindergartens?action=search&q=` | 보호자 | 등록된 유치원 검색 |
+| `GET /api/kindergartens?action=requests` | 선생님 | 대기·승인 회원 목록 |
+| `POST /api/kindergartens?action=register` | 선생님 | 유치원 등록 |
+| `POST /api/kindergartens?action=join` | 보호자 | 등록 신청 `{ kindergartenId, dogIds }` |
+| `POST /api/kindergartens?action=cancel` | 보호자 | 대기 중 신청 취소 |
+| `POST /api/kindergartens?action=review` | 선생님 | `{ memberId, decision: 'approve' \| 'reject' }` |
+
+## 참고
+
+- 로컬(`localhost`)에서는 네이버 지도 키가 등록되지 않아 선생님 등록 목록에 **샘플 유치원 3곳**이 나올 수 있습니다.
+  테스트로 샘플을 등록했다면 Workbench에서 `DELETE FROM kindergartens WHERE id = ?;`로 지우면 됩니다.
+- 보호자는 한 번에 유치원 한 곳만 신청/등록할 수 있습니다.
