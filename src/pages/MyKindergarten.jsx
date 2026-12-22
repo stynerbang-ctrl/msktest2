@@ -33,6 +33,7 @@ import {
   downloadPhoto,
   todayString
 } from '../lib/photoApi';
+import { fetchNote, saveNote, fetchMessages, sendMessage } from '../lib/noteApi';
 
 // 네이버 API 호출이 실패했을 때만 보여주는 예비 샘플 데이터
 const SAMPLE_KINDERGARTENS = [
@@ -121,6 +122,15 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [uploadProgress, setUploadProgress] = useState(null); // { done, total }
   const [photoDetail, setPhotoDetail] = useState(null); // 선생님: 크게 보기 + 분류 수정
   const fileInputRef = useRef(null);
+
+  // ---------- 특이사항 · 소통창 (반려견별) ----------
+  const [noteDogId, setNoteDogId] = useState(null);
+  const [noteText, setNoteText] = useState(''); // 저장된 특이사항
+  const [noteDraft, setNoteDraft] = useState(''); // 선생님이 쓰는 중인 내용
+  const [noteUpdatedAt, setNoteUpdatedAt] = useState(null);
+  const [noteLoading, setNoteLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const chatBoxRef = useRef(null);
 
   const isRegistered = role === 'teacher' ? Boolean(myKindergarten) : ownerStatus === 'approved';
 
@@ -475,24 +485,111 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     return { text: '❓ 미분류', cls: 'bg-white/90 text-gray-700' };
   };
 
-  const handleSendChat = (e) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-    const msg = {
-      id: `m-${Date.now()}`,
-      sender: role,
-      name: userInfo.nickname,
-      text: chatInput.trim(),
-      time: '방금 전'
-    };
-    setRecords((prev) => ({
-      ...prev,
-      [selectedDate]: {
-        ...currentRecord,
-        messages: [...currentRecord.messages, msg]
+  // ---------- 특이사항 · 소통창 ----------
+  // 고를 수 있는 반려견 (선생님: 우리 유치원 반려견 / 보호자: 유치원에 보낸 내 반려견)
+  const noteDogs = role === 'teacher' ? kgDogs : myKgDogs;
+
+  // 반려견 목록이 바뀌면 첫 번째 반려견 선택
+  useEffect(() => {
+    if (noteDogs.length === 0) {
+      setNoteDogId(null);
+    } else if (!noteDogs.some((d) => d.id === noteDogId)) {
+      setNoteDogId(noteDogs[0].id);
+    }
+  }, [noteDogs]);
+
+  // 보호자가 사진에서 반려견을 고르면 특이사항·소통창도 같은 반려견으로
+  useEffect(() => {
+    if (role === 'owner' && dogFilter !== 'all') setNoteDogId(dogFilter);
+  }, [dogFilter, role]);
+
+  // 반려견 또는 날짜가 바뀌면 특이사항 불러오기
+  useEffect(() => {
+    if (!isRegistered || activeTab !== 'photo' || !noteDogId) return;
+    let cancelled = false;
+    setNoteLoading(true);
+    fetchNote(noteDogId, selectedDate)
+      .then((data) => {
+        if (cancelled) return;
+        setNoteText(data.note?.content || '');
+        setNoteDraft(data.note?.content || '');
+        setNoteUpdatedAt(data.note?.updated_at || null);
+      })
+      .catch((err) => !cancelled && showToast(err.message))
+      .finally(() => !cancelled && setNoteLoading(false));
+    return () => { cancelled = true; };
+  }, [isRegistered, activeTab, noteDogId, selectedDate]);
+
+  // 소통창: 처음 불러오고, 10초마다 새 메시지만 가져오기
+  useEffect(() => {
+    if (!isRegistered || activeTab !== 'photo' || !noteDogId) return;
+    let cancelled = false;
+    let lastId = 0;
+    setChatMessages([]);
+
+    const load = async () => {
+      try {
+        const data = await fetchMessages(noteDogId, lastId);
+        if (cancelled || data.items.length === 0) return;
+        lastId = data.items[data.items.length - 1].id;
+        setChatMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          return [...prev, ...data.items.filter((m) => !seen.has(m.id))];
+        });
+      } catch {
+        // 잠깐 실패해도 10초 뒤 다시 시도
       }
-    }));
-    setChatInput('');
+    };
+    load();
+    const timer = setInterval(load, 10000);
+    return () => { cancelled = true; clearInterval(timer); };
+  }, [isRegistered, activeTab, noteDogId]);
+
+  // 새 메시지가 오면 맨 아래로 스크롤
+  useEffect(() => {
+    if (chatBoxRef.current) chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
+  }, [chatMessages]);
+
+  const handleSaveNote = async () => {
+    if (busy || !noteDogId) return;
+    setBusy(true);
+    try {
+      const data = await saveNote(noteDogId, selectedDate, noteDraft);
+      showToast(data.message);
+      setNoteText(noteDraft.trim());
+      setNoteUpdatedAt(new Date().toISOString());
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text || !noteDogId || busy) return;
+    setBusy(true);
+    try {
+      const data = await sendMessage(noteDogId, text);
+      setChatInput('');
+      // 내가 보낸 메시지는 바로 화면에 추가
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: data.id,
+          message: text,
+          created_at: new Date().toISOString(),
+          sender_nickname: userInfo.nickname,
+          sender_role: role,
+          mine: true
+        }
+      ]);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleGenerateDiary = () => {
@@ -973,67 +1070,144 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 </div>
               )}
 
-              {/* 특이사항 칸 */}
-              <div className="bg-white rounded-2xl p-4 border border-amber-200 space-y-1.5">
-                <div className="text-xs font-extrabold text-amber-900">📝 선생님 특이사항</div>
-                {role === 'teacher' ? (
-                  <textarea
-                    rows={2}
-                    value={currentRecord.teacherNote}
-                    onChange={(e) =>
-                      setRecords((prev) => ({
-                        ...prev,
-                        [selectedDate]: { ...currentRecord, teacherNote: e.target.value }
-                      }))
-                    }
-                    className="w-full p-2.5 rounded-xl bg-amber-50/70 text-xs focus:outline-none"
-                    placeholder="오늘의 특이사항을 입력하세요."
-                  />
-                ) : (
-                  <p className="text-xs text-gray-700 bg-amber-50/70 p-2.5 rounded-xl">
-                    {currentRecord.teacherNote || '등록된 특이사항이 없습니다.'}
-                  </p>
-                )}
-              </div>
-
-              {/* 소통창 */}
-              <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
-                <div className="px-4 py-2.5 bg-amber-100/70 text-xs font-extrabold text-amber-950">
-                  💬 선생님 · 보호자 소통창
+              {/* 특이사항 · 소통창: 반려견 선택 */}
+              {noteDogs.length === 0 ? (
+                <div className="bg-white rounded-2xl p-4 border border-amber-200 text-xs text-gray-400 text-center">
+                  {role === 'teacher'
+                    ? '승인된 반려견이 생기면 반려견별 특이사항과 소통창을 쓸 수 있어요.'
+                    : '유치원에 등록된 반려견이 없습니다.'}
                 </div>
-                <div className="p-3 bg-[#F4F6F8] space-y-2 max-h-52 overflow-y-auto">
-                  {currentRecord.messages.map((m) => {
-                    const isMine = m.sender === role;
-                    return (
-                      <div key={m.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                        <span className="text-[10px] text-gray-500 mb-0.5">{m.name}</span>
-                        <div
-                          className={`px-3 py-2 rounded-2xl text-xs max-w-[82%] ${
-                            isMine ? 'bg-amber-400 text-amber-950' : 'bg-white text-gray-800 border border-gray-200'
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-extrabold text-amber-900">
+                      {role === 'teacher' ? '특이사항·소통창을 볼 반려견' : '반려견 선택'}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {noteDogs.map((d) => (
+                        <button
+                          key={d.id}
+                          onClick={() => setNoteDogId(d.id)}
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+                            noteDogId === d.id
+                              ? 'bg-amber-500 text-white border-amber-500'
+                              : 'bg-white text-gray-700 border-gray-200'
                           }`}
                         >
-                          {m.text}
-                        </div>
+                          🐾 {d.name}
+                          {role === 'teacher' && d.owner_nickname && (
+                            <span className="opacity-70"> ({d.owner_nickname})</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 특이사항 칸 */}
+                  <div className="bg-white rounded-2xl p-4 border border-amber-200 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-extrabold text-amber-900">
+                        📝 {Number(selectedDate.slice(5, 7))}/{Number(selectedDate.slice(8))} 선생님 특이사항
                       </div>
-                    );
-                  })}
-                </div>
-                <form onSubmit={handleSendChat} className="p-2 flex gap-2 bg-white border-t border-gray-100">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="메시지를 입력하세요..."
-                    className="flex-1 px-3 py-2 rounded-full bg-gray-100 text-xs focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center"
-                  >
-                    <Icon name="send" className="w-4 h-4" />
-                  </button>
-                </form>
-              </div>
+                      {noteUpdatedAt && noteText && (
+                        <span className="text-[10px] text-gray-400">{formatDateTime(noteUpdatedAt)} 저장</span>
+                      )}
+                    </div>
+                    {noteLoading ? (
+                      <p className="text-xs text-gray-400 p-2.5">불러오는 중...</p>
+                    ) : role === 'teacher' ? (
+                      <>
+                        <textarea
+                          rows={3}
+                          value={noteDraft}
+                          onChange={(e) => setNoteDraft(e.target.value)}
+                          maxLength={2000}
+                          className="w-full p-2.5 rounded-xl bg-amber-50/70 text-xs focus:outline-none"
+                          placeholder="오늘의 특이사항을 입력하세요. (식사, 배변, 컨디션 등)"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            onClick={handleSaveNote}
+                            disabled={busy || noteDraft.trim() === noteText}
+                            className="px-4 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-40"
+                          >
+                            {noteText ? '수정 저장' : '저장'}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-gray-700 bg-amber-50/70 p-2.5 rounded-xl whitespace-pre-wrap">
+                        {noteText || '등록된 특이사항이 없습니다.'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 소통창 */}
+                  <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
+                    <div className="px-4 py-2.5 bg-amber-100/70 text-xs font-extrabold text-amber-950">
+                      💬 선생님 · 보호자 소통창
+                      <span className="font-bold text-amber-800">
+                        {' '}(🐾 {noteDogs.find((d) => d.id === noteDogId)?.name})
+                      </span>
+                    </div>
+                    <div ref={chatBoxRef} className="p-3 bg-[#F4F6F8] space-y-2 max-h-60 overflow-y-auto">
+                      {chatMessages.length === 0 && (
+                        <div className="py-4 text-center text-[11px] text-gray-400">
+                          아직 대화가 없습니다. 첫 메시지를 보내 보세요.
+                        </div>
+                      )}
+                      {chatMessages.map((m, i) => {
+                        const day = formatDate(m.created_at);
+                        const showDay = i === 0 || formatDate(chatMessages[i - 1].created_at) !== day;
+                        const time = formatDateTime(m.created_at).split(' ').slice(1).join(' ');
+                        return (
+                          <React.Fragment key={m.id}>
+                            {showDay && (
+                              <div className="text-center text-[10px] text-gray-400 py-1">— {day} —</div>
+                            )}
+                            <div className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
+                              {!m.mine && (
+                                <span className="text-[10px] text-gray-500 mb-0.5">
+                                  {m.sender_role === 'teacher' ? '👩‍🏫 ' : '🐶 '}
+                                  {m.sender_nickname}
+                                </span>
+                              )}
+                              <div className="flex items-end gap-1 max-w-[90%]">
+                                {m.mine && <span className="text-[9px] text-gray-400 shrink-0">{time}</span>}
+                                <div
+                                  className={`px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
+                                    m.mine ? 'bg-amber-400 text-amber-950' : 'bg-white text-gray-800 border border-gray-200'
+                                  }`}
+                                >
+                                  {m.message}
+                                </div>
+                                {!m.mine && <span className="text-[9px] text-gray-400 shrink-0">{time}</span>}
+                              </div>
+                            </div>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                    <form onSubmit={handleSendChat} className="p-2 flex gap-2 bg-white border-t border-gray-100">
+                      <input
+                        type="text"
+                        value={chatInput}
+                        onChange={(e) => setChatInput(e.target.value)}
+                        maxLength={1000}
+                        placeholder="메시지를 입력하세요..."
+                        className="flex-1 px-3 py-2 rounded-full bg-gray-100 text-xs focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busy || !chatInput.trim()}
+                        className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center disabled:opacity-50"
+                      >
+                        <Icon name="send" className="w-4 h-4" />
+                      </button>
+                    </form>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
