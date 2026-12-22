@@ -23,6 +23,16 @@ import {
   formatDate,
   formatDateTime
 } from '../lib/postApi';
+import {
+  fetchPhotos,
+  fetchPhotoDates,
+  fetchKindergartenDogs,
+  assignPhotoDog,
+  deletePhoto,
+  uploadPhotos,
+  downloadPhoto,
+  todayString
+} from '../lib/photoApi';
 
 // 네이버 API 호출이 실패했을 때만 보여주는 예비 샘플 데이터
 const SAMPLE_KINDERGARTENS = [
@@ -95,12 +105,22 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
 
   // 날짜 / 사진 / 그림일기 상태
-  const [selectedDate, setSelectedDate] = useState('2026-12-18');
+  const [selectedDate, setSelectedDate] = useState(todayString());
   const [records, setRecords] = useState(INITIAL_RECORDS);
   const [slideIdx, setSlideIdx] = useState(0);
   const [chatInput, setChatInput] = useState('');
   const [diaryKeywords, setDiaryKeywords] = useState('공놀이, 간식, 친구들');
   const touchStartX = useRef(null);
+
+  // ---------- 사진 (R2 + DB) ----------
+  const [photos, setPhotos] = useState([]);
+  const [photosLoading, setPhotosLoading] = useState(false);
+  const [photoDates, setPhotoDates] = useState([]); // 이번 달 사진 있는 날
+  const [dogFilter, setDogFilter] = useState('all'); // 보호자: 반려견별 보기
+  const [kgDogs, setKgDogs] = useState([]); // 선생님: 우리 유치원 반려견 (직접 분류용)
+  const [uploadProgress, setUploadProgress] = useState(null); // { done, total }
+  const [photoDetail, setPhotoDetail] = useState(null); // 선생님: 크게 보기 + 분류 수정
+  const fileInputRef = useRef(null);
 
   const isRegistered = role === 'teacher' ? Boolean(myKindergarten) : ownerStatus === 'approved';
 
@@ -352,6 +372,107 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  // ---------- 사진 탭 ----------
+  const loadPhotos = useCallback(async (date) => {
+    setPhotosLoading(true);
+    try {
+      const [list, dates] = await Promise.all([fetchPhotos(date), fetchPhotoDates(date.slice(0, 7))]);
+      setPhotos(list.items);
+      setPhotoDates(dates.items);
+      setSlideIdx(0);
+    } catch (err) {
+      setPhotos([]);
+      showToast(err.message);
+    } finally {
+      setPhotosLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isRegistered || activeTab !== 'photo') return;
+    loadPhotos(selectedDate);
+  }, [isRegistered, activeTab, selectedDate, loadPhotos]);
+
+  // 선생님: 직접 분류할 때 고를 반려견 목록
+  useEffect(() => {
+    if (!isRegistered || activeTab !== 'photo' || role !== 'teacher') return;
+    fetchKindergartenDogs()
+      .then((data) => setKgDogs(data.items))
+      .catch(() => setKgDogs([]));
+  }, [isRegistered, activeTab, role]);
+
+  const handlePickFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = ''; // 같은 파일을 다시 고를 수 있게 초기화
+    if (files.length === 0 || uploadProgress) return;
+    try {
+      setUploadProgress({ done: 0, total: files.length });
+      const data = await uploadPhotos(selectedDate, files, (done, total) =>
+        setUploadProgress({ done, total })
+      );
+      showToast(data.message);
+      await loadPhotos(selectedDate);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setUploadProgress(null);
+    }
+  };
+
+  const handleAssignDog = async (photoId, dogId) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await assignPhotoDog(photoId, dogId);
+      showToast(data.message);
+      setPhotoDetail(null);
+      await loadPhotos(selectedDate);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photoId) => {
+    if (busy || !window.confirm('이 사진을 삭제할까요? 삭제하면 되돌릴 수 없습니다.')) return;
+    setBusy(true);
+    try {
+      const data = await deletePhoto(photoId);
+      showToast(data.message);
+      setPhotoDetail(null);
+      await loadPhotos(selectedDate);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 보호자: 반려견 필터 적용한 사진
+  const visiblePhotos =
+    role === 'owner' && dogFilter !== 'all'
+      ? photos.filter((ph) => ph.dogId === dogFilter)
+      : photos;
+
+  const handleSavePhoto = async () => {
+    const ph = visiblePhotos[slideIdx];
+    if (!ph) return;
+    try {
+      await downloadPhoto(ph.url, `멍세권_${ph.dogName || '사진'}_${ph.date}_${ph.id}.jpg`);
+      showToast('📱 사진을 저장했습니다!');
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+
+  const statusBadge = (ph) => {
+    if (ph.status === 'done') return { text: `🐾 ${ph.dogName}`, cls: 'bg-amber-500 text-white' };
+    if (ph.status === 'pending') return { text: '⏳ 분류 대기', cls: 'bg-gray-800/80 text-white' };
+    if (ph.status === 'failed') return { text: '⚠️ 분류 오류', cls: 'bg-red-500 text-white' };
+    return { text: '❓ 미분류', cls: 'bg-white/90 text-gray-700' };
   };
 
   const handleSendChat = (e) => {
@@ -690,30 +811,42 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
             </div>
           )}
 
-          {/* 4. 사진 탭 (분리됨: 스와이프 + 특이사항 + 소통창) */}
+          {/* 4. 사진 탭 (R2 사진 + 특이사항 + 소통창) */}
           {activeTab === 'photo' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <input
                   type="date"
                   value={selectedDate}
-                  onChange={(e) => {
-                    setSelectedDate(e.target.value);
-                    setSlideIdx(0);
-                  }}
+                  max={todayString()}
+                  onChange={(e) => e.target.value && setSelectedDate(e.target.value)}
                   className="px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs font-bold"
                 />
                 {role === 'teacher' ? (
-                  <button
-                    onClick={() => showToast('📸 사진 업로드 & AI 강아지별 분류 모델 연결 위치')}
-                    className="px-3 py-1.5 rounded-xl bg-amber-900 text-white text-xs font-extrabold"
-                  >
-                    + 사진 업로드
-                  </button>
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handlePickFiles}
+                      className="hidden"
+                    />
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={Boolean(uploadProgress)}
+                      className="px-3 py-1.5 rounded-xl bg-amber-900 text-white text-xs font-extrabold disabled:opacity-60"
+                    >
+                      {uploadProgress
+                        ? `업로드 중 ${uploadProgress.done}/${uploadProgress.total}`
+                        : '+ 사진 업로드'}
+                    </button>
+                  </>
                 ) : (
                   <button
-                    onClick={() => showToast('📱 선택한 사진이 저장되었습니다!')}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
+                    onClick={handleSavePhoto}
+                    disabled={visiblePhotos.length === 0}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-50"
                   >
                     <Icon name="download" className="w-3.5 h-3.5" />
                     <span>사진 저장</span>
@@ -721,33 +854,122 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 )}
               </div>
 
-              {currentRecord.photos.length > 0 ? (
+              {/* 이번 달 사진 있는 날 */}
+              {photoDates.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 items-center">
+                  <span className="text-[10px] text-gray-500">📅 이번 달 사진</span>
+                  {photoDates.map((d) => (
+                    <button
+                      key={d.date}
+                      onClick={() => setSelectedDate(d.date)}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                        d.date === selectedDate
+                          ? 'bg-amber-500 text-white border-amber-500'
+                          : 'bg-white text-amber-800 border-amber-200'
+                      }`}
+                    >
+                      {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}
+                      {role === 'teacher' && d.pending > 0 ? ' ⏳' : ''}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* 보호자: 반려견이 여러 마리면 반려견별 보기 */}
+              {role === 'owner' && myKgDogs.length > 1 && (
+                <div className="flex gap-1.5">
+                  {[{ id: 'all', name: '전체' }, ...myKgDogs].map((d) => (
+                    <button
+                      key={d.id}
+                      onClick={() => { setDogFilter(d.id); setSlideIdx(0); }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                        dogFilter === d.id ? 'bg-amber-900 text-white' : 'bg-white text-gray-600 border border-gray-200'
+                      }`}
+                    >
+                      {d.id === 'all' ? d.name : `🐾 ${d.name}`}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {photosLoading ? (
+                <div className="bg-white rounded-2xl p-10 text-center text-xs text-gray-400 border border-amber-100">
+                  사진을 불러오는 중...
+                </div>
+              ) : visiblePhotos.length === 0 ? (
+                <div className="bg-white rounded-2xl p-10 text-center text-xs text-gray-400 border border-amber-100">
+                  {role === 'teacher'
+                    ? '이 날짜에 올린 사진이 없습니다. "+ 사진 업로드"로 여러 장을 한 번에 올려 보세요.'
+                    : '이 날짜의 사진이 없습니다. (선생님이 올린 사진은 AI 분류가 끝나면 보여요)'}
+                </div>
+              ) : role === 'teacher' ? (
+                /* 선생님: 사진 전체를 격자로 + 분류 상태 표시 */
+                <div className="space-y-2">
+                  <div className="text-[11px] text-gray-500">
+                    총 {photos.length}장 · 분류 완료 {photos.filter((ph) => ph.status === 'done').length}장 ·
+                    대기 {photos.filter((ph) => ph.status === 'pending').length}장
+                    <span className="ml-1 text-gray-400">(사진을 누르면 직접 분류·삭제)</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {photos.map((ph) => {
+                      const badge = statusBadge(ph);
+                      return (
+                        <button
+                          key={ph.id}
+                          onClick={() => setPhotoDetail(ph)}
+                          className="relative aspect-square rounded-xl overflow-hidden bg-gray-100"
+                        >
+                          <img src={ph.url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                          <span className={`absolute left-1 bottom-1 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${badge.cls}`}>
+                            {badge.text}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                /* 보호자: 스와이프 슬라이드 */
                 <div
                   className="relative rounded-3xl overflow-hidden bg-black shadow-md"
                   onTouchStart={(e) => (touchStartX.current = e.touches[0].clientX)}
                   onTouchEnd={(e) => {
                     if (touchStartX.current === null) return;
                     const diff = touchStartX.current - e.changedTouches[0].clientX;
-                    if (diff > 40 && slideIdx < currentRecord.photos.length - 1) setSlideIdx(slideIdx + 1);
+                    if (diff > 40 && slideIdx < visiblePhotos.length - 1) setSlideIdx(slideIdx + 1);
                     if (diff < -40 && slideIdx > 0) setSlideIdx(slideIdx - 1);
                     touchStartX.current = null;
                   }}
                 >
                   <img
-                    src={currentRecord.photos[slideIdx].url}
+                    src={visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].url}
                     alt=""
                     className="w-full h-72 object-cover"
                   />
+                  {slideIdx > 0 && (
+                    <button
+                      onClick={() => setSlideIdx(slideIdx - 1)}
+                      className="absolute left-2 top-32 w-8 h-8 rounded-full bg-black/40 text-white font-black"
+                    >
+                      ‹
+                    </button>
+                  )}
+                  {slideIdx < visiblePhotos.length - 1 && (
+                    <button
+                      onClick={() => setSlideIdx(slideIdx + 1)}
+                      className="absolute right-2 top-32 w-8 h-8 rounded-full bg-black/40 text-white font-black"
+                    >
+                      ›
+                    </button>
+                  )}
                   <div className="bg-white px-4 py-2.5 flex justify-between items-center text-xs">
-                    <span className="font-bold text-gray-800">{currentRecord.photos[slideIdx].caption}</span>
+                    <span className="font-bold text-gray-800">
+                      🐾 {visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].dogName}
+                    </span>
                     <span className="text-gray-400">
-                      {slideIdx + 1} / {currentRecord.photos.length}
+                      {Math.min(slideIdx, visiblePhotos.length - 1) + 1} / {visiblePhotos.length}
                     </span>
                   </div>
-                </div>
-              ) : (
-                <div className="bg-white rounded-2xl p-10 text-center text-xs text-gray-400 border border-amber-100">
-                  등록된 사진이 없습니다.
                 </div>
               )}
 
@@ -1038,6 +1260,70 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   ))}
                 </>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 선생님: 사진 크게 보기 + 반려견 직접 지정 / 삭제 */}
+      {photoDetail && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-[390px] rounded-3xl overflow-hidden">
+            <div className="relative bg-black">
+              <img src={photoDetail.url} alt="" className="w-full max-h-[50vh] object-contain" />
+              <button
+                onClick={() => setPhotoDetail(null)}
+                className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 flex items-center justify-center"
+              >
+                <Icon name="x" className="w-5 h-5 text-white" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <div className="text-xs text-gray-600">
+                현재: <strong>{statusBadge(photoDetail).text}</strong>
+                {photoDetail.classifiedBy === 'ai' && photoDetail.confidence !== null && (
+                  <span className="text-gray-400"> (AI 확신도 {Math.round(photoDetail.confidence * 100)}%)</span>
+                )}
+                {photoDetail.classifiedBy === 'teacher' && <span className="text-gray-400"> (선생님 지정)</span>}
+              </div>
+              <div className="text-[11px] font-extrabold text-amber-900">이 사진의 반려견 직접 지정</div>
+              {kgDogs.length === 0 ? (
+                <div className="text-[11px] text-gray-400">승인된 반려견이 없습니다.</div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {kgDogs.map((d) => (
+                    <button
+                      key={d.id}
+                      disabled={busy}
+                      onClick={() => handleAssignDog(photoDetail.id, d.id)}
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                        photoDetail.dogId === d.id
+                          ? 'bg-amber-500 text-white border-amber-500'
+                          : 'bg-white text-gray-700 border-gray-200'
+                      }`}
+                    >
+                      🐾 {d.name}
+                      <span className="opacity-60"> ({d.owner_nickname})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  disabled={busy}
+                  onClick={() => handleDeletePhoto(photoDetail.id)}
+                  className="py-2.5 rounded-xl bg-gray-100 text-red-500 text-xs font-extrabold"
+                >
+                  사진 삭제
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => handleAssignDog(photoDetail.id, null)}
+                  className="py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-extrabold"
+                >
+                  미분류로 두기
+                </button>
+              </div>
             </div>
           </div>
         </div>

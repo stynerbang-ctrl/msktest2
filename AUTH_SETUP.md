@@ -166,3 +166,46 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 | `POST /api/posts?action=remove` | `{ id }` |
 | `POST /api/posts?action=comment` | `{ postId, content }` |
 | `POST /api/posts?action=removeComment` | `{ id }` |
+
+---
+
+# 유치원 사진 (Cloudflare R2 + AI 분류 대기열)
+
+## ⚠️ 먼저 할 일
+
+1. 학원 DB에서 `database/add_photo_classify.sql`을 **한 번** 실행 (dog_photos에 분류 상태 칸 추가)
+2. 새 패키지 설치: `npm install` (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`)
+3. Vercel 환경 변수 4개: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
+4. R2 버킷 CORS에 `https://msktest2.vercel.app`, `http://localhost:3000` (GET, PUT) 허용
+
+## 추가·수정된 파일
+
+| 파일 | 하는 일 |
+|---|---|
+| `database/add_photo_classify.sql` | `classify_status`, `confidence`, `classified_by`, `classified_at` 칸 추가 |
+| `api/_lib/r2.js` | R2 연결, 임시 업로드/보기 주소 만들기, 삭제 |
+| `api/photos.js` | 업로드 준비·완료, 날짜별 목록, 사진 있는 날짜, 직접 분류, 삭제 |
+| `src/lib/photoApi.js` | 화면에서 쓰는 함수 (여러 장 업로드, 사진 저장) |
+| `src/pages/MyKindergarten.jsx` | 사진 탭 (선생님 격자 + 분류 상태 / 보호자 슬라이드) |
+
+## 동작 방식
+
+1. 선생님이 날짜를 고르고 사진 여러 장 선택 (한 번에 30장, 한 장 15MB, JPG·PNG·WEBP)
+2. 서버가 R2 **임시 업로드 주소**(10분)를 만들어 주고, 브라우저가 R2에 직접 올림
+   (Vercel은 요청 크기 제한이 있어서 사진을 서버를 거치지 않고 바로 R2로 보냅니다)
+3. 업로드가 끝나면 서버가 R2에 실제로 있는지 확인하고 `dog_photos`에 `pending`(분류 대기)으로 저장
+4. **AI(Cloud Run)**가 `pending` 사진을 분류해서 `dog_id`, `classify_status='done'`을 채움 ← 다음 단계
+5. 보호자는 `done`이면서 **내 반려견**인 사진만 봄. 사진 주소는 1시간짜리 임시 주소
+
+- 저장소는 비공개이고, 파일 이름은 추측할 수 없는 무작위 이름(`photos/유치원id/날짜/무작위.jpg`)입니다.
+- `image_url` 칸에는 주소 대신 R2 파일 경로가 저장됩니다.
+- 선생님은 사진을 눌러 반려견을 **직접 지정**하거나(AI 수정용) 미분류로 두거나 삭제할 수 있습니다.
+
+## 분류 상태
+
+| classify_status | 뜻 | 보호자에게 보이나 |
+|---|---|---|
+| `pending` | AI 분류 대기 | ❌ |
+| `done` | 반려견 분류 완료 | ✅ (그 반려견 보호자만) |
+| `unknown` | 어느 반려견인지 모름 | ❌ |
+| `failed` | 분류 중 오류 | ❌ |
