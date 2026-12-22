@@ -49,16 +49,16 @@ export async function uploadPhotos(date, files, onProgress) {
   return post('confirm', { date, keys: okKeys });
 }
 
-// 사진 파일로 저장 (보호자 "사진 저장" 버튼)
-export async function downloadPhoto(url, fileName) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('사진을 내려받지 못했습니다.');
-  const blob = await res.blob();
+// 사진 파일로 저장 ("사진 저장" 버튼)
+// 누를 때마다 서버에서 새 내려받기 주소(5분)를 받아서 저장하므로,
+// 페이지를 오래 열어 두었어도 저장이 됩니다.
+export async function downloadPhoto(photoId) {
+  const { url } = await request(`${BASE}?action=download&photoId=${photoId}`);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
+  a.href = url;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
 }
 
 // 오늘 날짜 YYYY-MM-DD (한국 시간 기준, 내 컴퓨터 시계)

@@ -44,6 +44,21 @@ export function createViewUrl(key, expiresIn = 3600) {
   return getSignedUrl(getClient(), new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn });
 }
 
+// 내려받기 전용 임시 주소 (기본 5분). 브라우저가 열면 바로 파일로 저장됩니다.
+export function createDownloadUrl(key, fileName, expiresIn = 300) {
+  const ascii = fileName.replace(/[^A-Za-z0-9._-]/g, '_');
+  return getSignedUrl(
+    getClient(),
+    new GetObjectCommand({
+      Bucket: bucket(),
+      Key: key,
+      // 한글 파일 이름도 깨지지 않게 두 가지 방식으로 적어 줍니다.
+      ResponseContentDisposition: `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`
+    }),
+    { expiresIn }
+  );
+}
+
 // 파일이 실제로 올라왔는지 확인 (없으면 null)
 export async function getObjectInfo(key) {
   try {

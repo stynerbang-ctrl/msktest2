@@ -471,7 +471,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     const ph = visiblePhotos[slideIdx];
     if (!ph) return;
     try {
-      await downloadPhoto(ph.url, `멍세권_${ph.dogName || '사진'}_${ph.date}_${ph.id}.jpg`);
+      await downloadPhoto(ph.id);
       showToast('사진을 저장했습니다!');
     } catch (err) {
       showToast(err.message);

@@ -3,6 +3,7 @@
 // GET  ?action=list&date=YYYY-MM-DD   그 날짜 사진 (선생님: 전부 / 보호자: 분류된 내 반려견 사진만)
 // GET  ?action=dates&month=YYYY-MM    그 달에 사진이 있는 날짜
 // GET  ?action=dogs                   선생님용: 우리 유치원 반려견 목록 (직접 분류할 때)
+// GET  ?action=download&photoId=      사진 저장용 임시 주소 (5분)
 // POST ?action=prepare                선생님: 업로드 준비 → R2 임시 업로드 주소 받기
 // POST ?action=confirm                선생님: 업로드 끝난 사진을 DB에 "분류 대기"로 저장
 // POST ?action=assign                 선생님: 사진의 반려견을 직접 지정 (AI 수정용)
@@ -10,7 +11,7 @@
 import crypto from 'node:crypto';
 import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
-import { createUploadUrl, createViewUrl, getObjectInfo, deleteObject } from './_lib/r2.js';
+import { createUploadUrl, createViewUrl, createDownloadUrl, getObjectInfo, deleteObject } from './_lib/r2.js';
 
 const MAX_FILES = 30; // 한 번에 올릴 수 있는 사진 수
 const MAX_SIZE = 15 * 1024 * 1024; // 사진 한 장 최대 15MB
@@ -22,7 +23,7 @@ export default async function handler(req, res) {
 
   const action = String(req.query.action || '');
   const routes = {
-    GET: { list, dates, dogs },
+    GET: { list, dates, dogs, download },
     POST: { prepare, confirm, assign, remove }
   };
   const fn = routes[req.method]?.[action];
@@ -152,6 +153,28 @@ async function dates(req, res, me, db, kindergartenId) {
   return res.status(200).json({
     items: rows.map((r) => ({ date: r.d, count: Number(r.cnt), pending: Number(r.pending) }))
   });
+}
+
+// ---------- GET download: 사진 저장 ----------
+async function download(req, res, me, db, kindergartenId) {
+  const [rows] = await db.query(
+    `${PHOTO_SELECT} WHERE p.id = ? AND p.kindergarten_id = ?`,
+    [Number(req.query.photoId), kindergartenId]
+  );
+  const photo = rows[0];
+  if (!photo) return res.status(404).json({ message: '사진을 찾을 수 없습니다.' });
+
+  // 보호자는 분류가 끝난 내 반려견 사진만
+  if (me.role !== 'teacher') {
+    const dogIds = await getMyDogIds(db, me, kindergartenId);
+    if (photo.classify_status !== 'done' || !dogIds.includes(photo.dog_id)) {
+      return res.status(403).json({ message: '내 반려견 사진만 저장할 수 있습니다.' });
+    }
+  }
+
+  const ext = photo.image_url.split('.').pop();
+  const fileName = `멍세권_${photo.dog_name || '사진'}_${photo.photo_date}_${photo.id}.${ext}`;
+  return res.status(200).json({ url: await createDownloadUrl(photo.image_url, fileName) });
 }
 
 // ---------- GET dogs ----------
