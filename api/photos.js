@@ -8,10 +8,13 @@
 // POST ?action=confirm                선생님: 업로드 끝난 사진을 DB에 "분류 대기"로 저장
 // POST ?action=assign                 선생님: 사진의 반려견을 직접 지정 (AI 수정용)
 // POST ?action=remove                 선생님: 사진 삭제 (DB + R2)
+// POST ?action=classify               선생님: AI 분류 지금 실행 (Cloud Run)
 import crypto from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
 import { createUploadUrl, createViewUrl, createDownloadUrl, getObjectInfo, deleteObject } from './_lib/r2.js';
+import { aiServerConfigured, requestClassification } from './_lib/ai.js';
 
 const MAX_FILES = 30; // 한 번에 올릴 수 있는 사진 수
 const MAX_SIZE = 15 * 1024 * 1024; // 사진 한 장 최대 15MB
@@ -24,7 +27,7 @@ export default async function handler(req, res) {
   const action = String(req.query.action || '');
   const routes = {
     GET: { list, dates, dogs, download },
-    POST: { prepare, confirm, assign, remove }
+    POST: { prepare, confirm, assign, remove, classify }
   };
   const fn = routes[req.method]?.[action];
   if (!fn) return res.status(404).json({ message: '알 수 없는 요청입니다.' });
@@ -272,7 +275,12 @@ async function confirm(req, res, me, db, kindergartenId) {
     saved.push(key);
   }
 
-  // TODO: 여기서 Google Cloud Run 파이썬 서버에 "분류 시작" 요청을 보낼 예정
+  // 응답은 바로 보내고, 뒤에서 AI 서버에 "분류 시작" 요청 (화면은 기다리지 않음)
+  if (saved.length > 0 && aiServerConfigured()) {
+    waitUntil(
+      requestClassification(55000).catch((error) => console.error('AI classify request failed:', error))
+    );
+  }
   return res.status(201).json({
     message: `사진 ${saved.length}장을 올렸습니다.${missing.length ? ` (${missing.length}장 실패)` : ''} AI 분류를 기다리는 중이에요.`,
     saved: saved.length,
@@ -314,6 +322,34 @@ async function assign(req, res, me, db, kindergartenId) {
     [dogId, dogId === null ? 'unknown' : 'done', photoId]
   );
   return res.status(200).json({ message: dogId === null ? '미분류로 바꿨습니다.' : '반려견을 지정했습니다.' });
+}
+
+// ---------- POST classify: AI 분류 지금 실행 ----------
+async function classify(req, res, me) {
+  if (!onlyTeacher(me, res)) return;
+  if (!aiServerConfigured()) {
+    return res.status(503).json({ message: 'AI 서버가 아직 연결되지 않았습니다. (AI_SERVER_URL 설정 필요)' });
+  }
+
+  let result;
+  try {
+    result = await requestClassification(25000);
+  } catch (error) {
+    console.error('AI classify failed:', error);
+    return res.status(502).json({ message: 'AI 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
+  }
+
+  let message;
+  if (result.timeout) {
+    message = '분류를 시작했어요. 사진이 많아 시간이 걸리니 잠시 후 새로고침해 주세요.';
+  } else if (result.dryRun) {
+    message = `AI 서버 연결 확인 완료 (시험 모드: 사진 ${result.checked}장 확인, 결과는 저장하지 않음)`;
+  } else if (result.checked === 0) {
+    message = '분류할 사진이 없습니다.';
+  } else {
+    message = `AI 분류 완료: 분류 ${result.done}장, 미분류 ${result.unknown}장${result.failed ? `, 오류 ${result.failed}장` : ''}`;
+  }
+  return res.status(200).json({ message, result });
 }
 
 // ---------- POST remove: 사진 삭제 ----------

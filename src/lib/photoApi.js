@@ -10,6 +10,7 @@ export const fetchPhotoDates = (month) => request(`${BASE}?action=dates&month=${
 export const fetchKindergartenDogs = () => request(`${BASE}?action=dogs`);
 export const assignPhotoDog = (photoId, dogId) => post('assign', { photoId, dogId });
 export const deletePhoto = (photoId) => post('remove', { photoId });
+export const runAiClassify = () => post('classify', {});
 
 // 선생님: 사진 여러 장 업로드
 // 1) 서버에서 R2 임시 업로드 주소 받기 → 2) 브라우저가 R2로 직접 올리기 → 3) 서버에 완료 알리기

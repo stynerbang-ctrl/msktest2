@@ -261,3 +261,23 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 - 글 하나에 최대 5장, 한 장 10MB, JPG·PNG·WEBP
 - R2 경로: `community/회원id/무작위.jpg` (다른 사람이 올린 사진 경로는 쓸 수 없게 서버에서 확인)
 - 글을 수정하면서 뺀 사진, 글을 삭제할 때의 사진은 R2에서도 지워집니다.
+
+---
+
+# AI 분류 서버 연결 (Google Cloud Run)
+
+파이썬 AI 서버 코드와 배포 방법은 **`ai-server/README.md`** 를 보세요.
+
+## Vercel 쪽 변경
+
+| 파일 | 하는 일 |
+|---|---|
+| `api/_lib/ai.js` | AI 서버에 "분류해 줘" 요청 (AI_SERVER_URL 이 비어 있으면 아무것도 안 함) |
+| `api/photos.js` | 사진 업로드가 끝나면 **자동으로** AI 서버 호출, `?action=classify`(선생님 수동 실행) 추가 |
+| `src/pages/MyKindergarten.jsx` | 선생님 사진 탭에 "분류 대기 사진 AI 분류 실행" 버튼 |
+| `package.json` | `@vercel/functions` 추가 (응답을 보낸 뒤 뒤에서 AI 서버 호출) |
+
+## Vercel 환경 변수 (AI 서버 배포 후 추가)
+
+- `AI_SERVER_URL` : Cloud Run Service URL
+- `AI_SECRET` : AI 서버 env.yaml 의 AI_SECRET 과 같은 값

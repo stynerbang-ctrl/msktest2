@@ -29,6 +29,7 @@ import {
   fetchKindergartenDogs,
   assignPhotoDog,
   deletePhoto,
+  runAiClassify,
   uploadPhotos,
   downloadPhoto,
   todayString
@@ -443,6 +444,22 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       showToast(err.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  // 선생님: AI 분류 지금 실행
+  const [aiRunning, setAiRunning] = useState(false);
+  const handleRunAi = async () => {
+    if (aiRunning) return;
+    setAiRunning(true);
+    try {
+      const data = await runAiClassify();
+      showToast(data.message);
+      await loadPhotos(selectedDate);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setAiRunning(false);
     }
   };
 
@@ -1001,6 +1018,15 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     대기 {photos.filter((ph) => ph.status === 'pending').length}장
                     <span className="ml-1 text-gray-400">(사진을 누르면 직접 분류·삭제)</span>
                   </div>
+                  {photos.some((ph) => ph.status === 'pending') && (
+                    <button
+                      onClick={handleRunAi}
+                      disabled={aiRunning}
+                      className="w-full py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold disabled:opacity-60"
+                    >
+                      {aiRunning ? 'AI 분류 중... (최대 30초)' : '분류 대기 사진 AI 분류 실행'}
+                    </button>
+                  )}
                   <div className="grid grid-cols-3 gap-1.5">
                     {photos.map((ph) => {
                       const badge = statusBadge(ph);
