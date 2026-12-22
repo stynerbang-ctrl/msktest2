@@ -189,13 +189,13 @@ export default function Community({ userInfo, showToast }) {
           onClick={() => setSubTab('qna')}
           className={`py-2 rounded-xl text-xs font-extrabold ${subTab === 'qna' ? 'bg-white text-amber-950 shadow-xs' : 'text-amber-800/75'}`}
         >
-          🩺 육아QnA
+          육아QnA
         </button>
         <button
           onClick={() => setSubTab('items')}
           className={`py-2 rounded-xl text-xs font-extrabold ${subTab === 'items' ? 'bg-white text-amber-950 shadow-xs' : 'text-amber-800/75'}`}
         >
-          🛍️ 육아템
+          육아템
         </button>
       </div>
 
@@ -269,7 +269,7 @@ export default function Community({ userInfo, showToast }) {
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <div className="text-[10px] font-extrabold text-amber-700">
-                  {detail.post.board_type === 'qna' ? '🩺 육아QnA' : '🛍️ 육아템'}
+                  {detail.post.board_type === 'qna' ? '육아QnA' : '육아템'}
                 </div>
                 <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
                 <div className="text-[11px] text-gray-400">
@@ -296,7 +296,7 @@ export default function Community({ userInfo, showToast }) {
 
               {/* 댓글 */}
               <div className="border-t border-amber-100 pt-3 space-y-2">
-                <div className="text-[11px] font-extrabold text-amber-900">💬 댓글 {detail.comments.length}</div>
+                <div className="text-[11px] font-extrabold text-amber-900">댓글 {detail.comments.length}</div>
                 {detail.comments.length === 0 && (
                   <div className="text-[11px] text-gray-400">첫 댓글을 남겨 보세요.</div>
                 )}
@@ -393,7 +393,7 @@ export default function Community({ userInfo, showToast }) {
             {/* 사진 */}
             <div className="space-y-1.5">
               <div className="text-[11px] font-extrabold text-gray-600">
-                📷 사진 ({imageCount}/{MAX_IMAGES})
+                사진 ({imageCount}/{MAX_IMAGES})
               </div>
               <div className="flex flex-wrap gap-2">
                 {keptImages.map((img) => (

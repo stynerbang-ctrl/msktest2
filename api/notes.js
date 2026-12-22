@@ -93,7 +93,7 @@ async function saveNote(req, res, me, db, kindergartenId, dogId, params) {
      ON DUPLICATE KEY UPDATE content = VALUES(content)`,
     [kindergartenId, dogId, params.date, content]
   );
-  return res.status(200).json({ message: '📝 특이사항을 저장했습니다.' });
+  return res.status(200).json({ message: '특이사항을 저장했습니다.' });
 }
 
 // ---------- GET messages ----------

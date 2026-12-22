@@ -358,7 +358,7 @@ async function review(req, res, me, db) {
     }
     await conn.commit();
     return res.status(200).json({
-      message: decision === 'approve' ? '✅ 승인했습니다.' : '거부했습니다.'
+      message: decision === 'approve' ? '승인했습니다.' : '거부했습니다.'
     });
   } catch (error) {
     await conn.rollback();

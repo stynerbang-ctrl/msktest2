@@ -47,7 +47,7 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
           address,
           dogs: selectedRole === 'owner' ? dogs : []
         });
-        showToast('🎉 회원가입이 완료되었습니다!');
+        showToast('회원가입이 완료되었습니다!');
       } else {
         user = await login(phone, password);
         showToast(`${user.nickname}님, 환영합니다!`);
@@ -69,7 +69,7 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
       <div className="p-5 pb-24 space-y-4">
         <div className="bg-white rounded-3xl p-5 border border-amber-100 space-y-3">
           <div className="text-sm font-black text-amber-950">
-            {userInfo.role === 'teacher' ? '👩‍🏫 유치원 선생님' : '🐶 반려견 보호자'}
+            {userInfo.role === 'teacher' ? '유치원 선생님' : '반려견 보호자'}
           </div>
           <div className="text-xs text-gray-700 space-y-1">
             <div>이름: {userInfo.name}</div>
@@ -81,7 +81,7 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
             <div className="bg-amber-50 rounded-2xl p-3 text-xs space-y-1">
               <div className="font-extrabold text-amber-900">우리 아이들</div>
               {userInfo.dogs.map((d) => (
-                <div key={d.id}>🐾 {d.name} ({d.breed})</div>
+                <div key={d.id}>{d.name} ({d.breed})</div>
               ))}
             </div>
           )}
@@ -125,14 +125,14 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
               onClick={() => setSelectedRole('owner')}
               className={`p-3 rounded-2xl border-2 text-xs font-extrabold ${selectedRole === 'owner' ? 'border-amber-500 bg-amber-50' : 'border-gray-200'}`}
             >
-              🐶 반려견 보호자
+              반려견 보호자
             </button>
             <button
               type="button"
               onClick={() => setSelectedRole('teacher')}
               className={`p-3 rounded-2xl border-2 text-xs font-extrabold ${selectedRole === 'teacher' ? 'border-amber-500 bg-amber-50' : 'border-gray-200'}`}
             >
-              👩‍🏫 유치원 선생님
+              유치원 선생님
             </button>
           </div>
         )}

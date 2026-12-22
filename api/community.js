@@ -252,7 +252,7 @@ async function update(req, res, me, db) {
 
   // 빠진 사진은 R2에서도 지우기
   await deleteR2Quietly(oldKeys.filter((k) => !imgs.keys.includes(k)));
-  return res.status(200).json({ message: '✏️ 글이 수정되었습니다.' });
+  return res.status(200).json({ message: '글이 수정되었습니다.' });
 }
 
 // ---------- POST remove ----------
@@ -264,7 +264,7 @@ async function remove(req, res, me, db) {
   // 댓글·사진 정보는 ON DELETE CASCADE로 함께 지워집니다.
   await db.query('DELETE FROM community_posts WHERE id = ?', [found.post.id]);
   await deleteR2Quietly(keys);
-  return res.status(200).json({ message: '🗑️ 글이 삭제되었습니다.' });
+  return res.status(200).json({ message: '글이 삭제되었습니다.' });
 }
 
 // ---------- POST comment ----------
@@ -282,7 +282,7 @@ async function comment(req, res, me, db) {
     me.id,
     content
   ]);
-  return res.status(201).json({ message: '💬 댓글이 등록되었습니다.' });
+  return res.status(201).json({ message: '댓글이 등록되었습니다.' });
 }
 
 // ---------- POST removeComment ----------

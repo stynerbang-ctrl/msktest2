@@ -149,7 +149,7 @@ async function create(req, res, me, db, kindergartenId) {
     [kindergartenId, me.id, body.type, input.title, input.content, input.isPinned]
   );
   return res.status(201).json({
-    message: body.type === 'notice' ? '📢 공지사항이 등록되었습니다.' : '🎉 행사 안내가 등록되었습니다.',
+    message: body.type === 'notice' ? '공지사항이 등록되었습니다.' : '행사 안내가 등록되었습니다.',
     id: result.insertId
   });
 }
@@ -168,7 +168,7 @@ async function update(req, res, me, db, kindergartenId) {
     'UPDATE kindergarten_posts SET title = ?, content = ?, is_pinned = ? WHERE id = ?',
     [input.title, input.content, input.isPinned, post.id]
   );
-  return res.status(200).json({ message: '✏️ 글이 수정되었습니다.' });
+  return res.status(200).json({ message: '글이 수정되었습니다.' });
 }
 
 // ---------- POST remove ----------
@@ -180,7 +180,7 @@ async function remove(req, res, me, db, kindergartenId) {
 
   // 댓글은 ON DELETE CASCADE로 함께 지워집니다.
   await db.query('DELETE FROM kindergarten_posts WHERE id = ?', [post.id]);
-  return res.status(200).json({ message: '🗑️ 글이 삭제되었습니다.' });
+  return res.status(200).json({ message: '글이 삭제되었습니다.' });
 }
 
 // ---------- POST comment ----------
@@ -200,7 +200,7 @@ async function comment(req, res, me, db, kindergartenId) {
     'INSERT INTO kindergarten_post_comments (post_id, author_id, content) VALUES (?, ?, ?)',
     [post.id, me.id, content]
   );
-  return res.status(201).json({ message: '💬 댓글이 등록되었습니다.' });
+  return res.status(201).json({ message: '댓글이 등록되었습니다.' });
 }
 
 // ---------- POST removeComment ----------

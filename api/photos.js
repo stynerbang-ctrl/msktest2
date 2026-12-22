@@ -251,7 +251,7 @@ async function confirm(req, res, me, db, kindergartenId) {
 
   // TODO: 여기서 Google Cloud Run 파이썬 서버에 "분류 시작" 요청을 보낼 예정
   return res.status(201).json({
-    message: `📸 사진 ${saved.length}장을 올렸습니다.${missing.length ? ` (${missing.length}장 실패)` : ''} AI 분류를 기다리는 중이에요.`,
+    message: `사진 ${saved.length}장을 올렸습니다.${missing.length ? ` (${missing.length}장 실패)` : ''} AI 분류를 기다리는 중이에요.`,
     saved: saved.length,
     failed: missing.length
   });
@@ -290,7 +290,7 @@ async function assign(req, res, me, db, kindergartenId) {
       WHERE id = ?`,
     [dogId, dogId === null ? 'unknown' : 'done', photoId]
   );
-  return res.status(200).json({ message: dogId === null ? '미분류로 바꿨습니다.' : '✅ 반려견을 지정했습니다.' });
+  return res.status(200).json({ message: dogId === null ? '미분류로 바꿨습니다.' : '반려견을 지정했습니다.' });
 }
 
 // ---------- POST remove: 사진 삭제 ----------
@@ -309,5 +309,5 @@ async function remove(req, res, me, db, kindergartenId) {
   } catch (error) {
     console.error('R2 delete failed:', error); // DB에서는 지웠으니 화면에는 안 보입니다.
   }
-  return res.status(200).json({ message: '🗑️ 사진을 삭제했습니다.' });
+  return res.status(200).json({ message: '사진을 삭제했습니다.' });
 }

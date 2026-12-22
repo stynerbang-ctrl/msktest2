@@ -45,7 +45,7 @@ const SAMPLE_KINDERGARTENS = [
 const INITIAL_RECORDS = {
   '2026-12-18': {
     date: '2026-12-18',
-    weather: '☀️ 맑음',
+    weather: '맑음',
     photos: [
       { id: 'p1', caption: '잔디밭에서 공 물고 달려오는 보리', url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=80' },
       { id: 'p2', caption: '친구들이랑 간식 기다리는 중!', url: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=800&q=80' }
@@ -214,7 +214,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   };
   const currentRecord = records[selectedDate] || {
     date: selectedDate,
-    weather: '☀️ 맑음',
+    weather: '맑음',
     photos: [],
     teacherNote: '',
     messages: [],
@@ -230,7 +230,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       setMyKindergarten(data.kindergarten);
       setPendingCount(0);
       setIsSearchModalOpen(false);
-      showToast(`🏫 '${k.name}' 등록이 완료되었습니다!`);
+      showToast(`'${k.name}' 등록이 완료되었습니다!`);
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -249,7 +249,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     try {
       const data = await joinKindergarten(pickedKg.id, pickedDogIds);
       setIsSearchModalOpen(false);
-      showToast(`📨 ${data.message}`);
+      showToast(`${data.message}`);
       await loadMine();
     } catch (err) {
       showToast(err.message);
@@ -472,14 +472,14 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     if (!ph) return;
     try {
       await downloadPhoto(ph.url, `멍세권_${ph.dogName || '사진'}_${ph.date}_${ph.id}.jpg`);
-      showToast('📱 사진을 저장했습니다!');
+      showToast('사진을 저장했습니다!');
     } catch (err) {
       showToast(err.message);
     }
   };
 
   const statusBadge = (ph) => {
-    if (ph.status === 'done') return { text: `🐾 ${ph.dogName}`, cls: 'bg-amber-500 text-white' };
+    if (ph.status === 'done') return { text: ph.dogName, cls: 'bg-amber-500 text-white' };
     if (ph.status === 'pending') return { text: '⏳ 분류 대기', cls: 'bg-gray-800/80 text-white' };
     if (ph.status === 'failed') return { text: '⚠️ 분류 오류', cls: 'bg-red-500 text-white' };
     return { text: '❓ 미분류', cls: 'bg-white/90 text-gray-700' };
@@ -607,7 +607,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         }
       }
     }));
-    showToast('✨ AI 그림일기(그림체 변환 + 2~3문장 작문)가 생성되었습니다!');
+    showToast('AI 그림일기(그림체 변환 + 2~3문장 작문)가 생성되었습니다!');
   };
 
   // 모달이 열릴 때 내 주변 실제 유치원 5곳을 네이버 API로 불러옵니다.
@@ -695,8 +695,8 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         >
           <span>
             {pendingCount > 0
-              ? `🔔 새로운 등록 신청 ${pendingCount}건`
-              : `🏫 ${myKindergarten.name}`}
+              ? `새로운 등록 신청 ${pendingCount}건`
+              : myKindergarten.name}
           </span>
           <span className="text-amber-700">회원 관리 →</span>
         </button>
@@ -705,7 +705,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       {/* 보호자: 승인된 유치원 이름 */}
       {userInfo.loggedIn && role === 'owner' && ownerStatus === 'approved' && myKindergarten && (
         <div className="mx-4 mt-3 rounded-2xl px-4 py-2.5 bg-white border border-amber-100 text-xs font-extrabold text-gray-700">
-          🏫 {myKindergarten.name}
+          {myKindergarten.name}
           <span className="ml-1 text-[11px] font-bold text-amber-700">
             ({myKgDogs.map((d) => d.name).join(', ')})
           </span>
@@ -715,9 +715,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       {/* 로그인 안 했을 때 / 불러오는 중 / 미등록 상태 화면 */}
       {!userInfo.loggedIn ? (
         <div className="px-6 py-20 text-center space-y-4">
-          <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-100 flex items-center justify-center text-4xl">
-            🔒
-          </div>
           <h2 className="text-base font-extrabold text-gray-900">로그인이 필요합니다</h2>
           <p className="text-xs text-gray-500">내 유치원은 회원가입 후 이용할 수 있어요.</p>
           <button
@@ -731,9 +728,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         <div className="py-24 text-center text-xs text-gray-400">불러오는 중...</div>
       ) : !isRegistered ? (
         <div className="px-6 py-20 text-center space-y-4">
-          <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-100 flex items-center justify-center text-4xl">
-            🏫
-          </div>
           {role === 'owner' && ownerStatus === 'pending' ? (
             <>
               <h2 className="text-base font-extrabold text-gray-900">유치원 등록 신청 중</h2>
@@ -788,7 +782,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-extrabold text-gray-900">
-                  {activeTab === 'notice' ? '📢 공지사항' : '🎉 행사 안내'}
+                  {activeTab === 'notice' ? '공지사항' : '행사 안내'}
                 </h2>
                 {role === 'teacher' && (
                   <button
@@ -820,7 +814,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       <div className="flex items-center gap-1.5">
                         {post.is_pinned ? (
                           <span className="shrink-0 text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md">
-                            📌 필독
+                            필독
                           </span>
                         ) : null}
                         <span className="text-xs font-extrabold text-gray-900 truncate">{post.title}</span>
@@ -851,7 +845,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 />
                 {role === 'owner' && currentRecord.diary && (
                   <button
-                    onClick={() => showToast('📱 그림일기가 저장되었습니다!')}
+                    onClick={() => showToast('그림일기가 저장되었습니다!')}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
                   >
                     <Icon name="download" className="w-3.5 h-3.5" />
@@ -863,7 +857,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {role === 'teacher' && (
                 <div className="bg-sky-50 border border-sky-200 p-3.5 rounded-2xl space-y-2">
                   <div className="text-xs font-extrabold text-sky-900">
-                    👩‍🏫 AI 그림일기 작성 (사진→그림체 + 키워드→2~3문장)
+                    AI 그림일기 작성 (사진→그림체 + 키워드→2~3문장)
                   </div>
                   <div className="flex gap-2">
                     <input
@@ -886,7 +880,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {currentRecord.diary ? (
                 <div className="bg-[#FFFDF7] p-4 rounded-3xl border-2 border-amber-200 space-y-3">
                   <div className="flex justify-between text-xs font-bold text-amber-900 border-b border-amber-200 pb-2">
-                    <span>📅 {selectedDate}</span>
+                    <span>{selectedDate}</span>
                     <span>제목: {currentRecord.diary.title}</span>
                   </div>
                   {currentRecord.diary.sourcePhotoUrl && (
@@ -954,7 +948,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {/* 이번 달 사진 있는 날 */}
               {photoDates.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 items-center">
-                  <span className="text-[10px] text-gray-500">📅 이번 달 사진</span>
+                  <span className="text-[10px] text-gray-500">이번 달 사진</span>
                   {photoDates.map((d) => (
                     <button
                       key={d.date}
@@ -983,7 +977,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         dogFilter === d.id ? 'bg-amber-900 text-white' : 'bg-white text-gray-600 border border-gray-200'
                       }`}
                     >
-                      {d.id === 'all' ? d.name : `🐾 ${d.name}`}
+                      {d.name}
                     </button>
                   ))}
                 </div>
@@ -1061,7 +1055,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   )}
                   <div className="bg-white px-4 py-2.5 flex justify-between items-center text-xs">
                     <span className="font-bold text-gray-800">
-                      🐾 {visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].dogName}
+                      {visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].dogName}
                     </span>
                     <span className="text-gray-400">
                       {Math.min(slideIdx, visiblePhotos.length - 1) + 1} / {visiblePhotos.length}
@@ -1094,7 +1088,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                               : 'bg-white text-gray-700 border-gray-200'
                           }`}
                         >
-                          🐾 {d.name}
+                          {d.name}
                           {role === 'teacher' && d.owner_nickname && (
                             <span className="opacity-70"> ({d.owner_nickname})</span>
                           )}
@@ -1107,7 +1101,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   <div className="bg-white rounded-2xl p-4 border border-amber-200 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <div className="text-xs font-extrabold text-amber-900">
-                        📝 {Number(selectedDate.slice(5, 7))}/{Number(selectedDate.slice(8))} 선생님 특이사항
+                        {Number(selectedDate.slice(5, 7))}/{Number(selectedDate.slice(8))} 선생님 특이사항
                       </div>
                       {noteUpdatedAt && noteText && (
                         <span className="text-[10px] text-gray-400">{formatDateTime(noteUpdatedAt)} 저장</span>
@@ -1145,9 +1139,9 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   {/* 소통창 */}
                   <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
                     <div className="px-4 py-2.5 bg-amber-100/70 text-xs font-extrabold text-amber-950">
-                      💬 선생님 · 보호자 소통창
+                      선생님 · 보호자 소통창
                       <span className="font-bold text-amber-800">
-                        {' '}(🐾 {noteDogs.find((d) => d.id === noteDogId)?.name})
+                        {' '}({noteDogs.find((d) => d.id === noteDogId)?.name})
                       </span>
                     </div>
                     <div ref={chatBoxRef} className="p-3 bg-[#F4F6F8] space-y-2 max-h-60 overflow-y-auto">
@@ -1168,7 +1162,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                             <div className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
                               {!m.mine && (
                                 <span className="text-[10px] text-gray-500 mb-0.5">
-                                  {m.sender_role === 'teacher' ? '👩‍🏫 ' : '🐶 '}
                                   {m.sender_nickname}
                                 </span>
                               )}
@@ -1219,7 +1212,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
           <div className="bg-white w-full max-w-[390px] rounded-3xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-gray-900">
-                {role === 'teacher' ? '🏫 내 유치원 등록' : pickedKg ? '🐶 보낼 반려견 선택' : '🏫 유치원 등록 신청'}
+                {role === 'teacher' ? '내 유치원 등록' : pickedKg ? '보낼 반려견 선택' : '유치원 등록 신청'}
               </h3>
               <button onClick={() => setIsSearchModalOpen(false)}>
                 <Icon name="x" className="w-5 h-5 text-gray-500" />
@@ -1238,10 +1231,10 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 />
                 <div className="text-[10px] text-gray-500 px-1">
                   {nearbyLoading
-                    ? '📍 내 주변 유치원을 찾고 있어요...'
+                    ? '내 주변 유치원을 찾고 있어요...'
                     : nearbyError && !nearbyKgs.length
                       ? '샘플 유치원 목록입니다.'
-                      : `📍 ${nearbyArea} 주변 유치원 ${nearbyKgs.length}곳 (가까운 순)`}
+                      : `${nearbyArea} 주변 유치원 ${nearbyKgs.length}곳 (가까운 순)`}
                 </div>
                 {!nearbyLoading && nearbyError && (
                   <div className="text-[11px] text-amber-700 bg-amber-50 rounded-xl p-2.5 space-y-1">
@@ -1272,7 +1265,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         )}
                       </div>
                       <div className="text-[11px] text-gray-500">{k.address}</div>
-                      {k.phone && <div className="text-[10px] text-gray-400 mt-0.5">☎ {k.phone}</div>}
+                      {k.phone && <div className="text-[10px] text-gray-400 mt-0.5">{k.phone}</div>}
                     </button>
                   ))}
                   {!nearbyLoading && filteredKindergartens.length === 0 && (
@@ -1307,7 +1300,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     >
                       <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
                       <div className="text-[11px] text-gray-500">{k.address}</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">👩‍🏫 {k.teacher_nickname}</div>
+                      <div className="text-[10px] text-gray-400 mt-0.5">선생님 {k.teacher_nickname}</div>
                     </button>
                   ))}
                   {!registeredLoading && registeredKgs.length === 0 && (
@@ -1342,7 +1335,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         checked={pickedDogIds.includes(dog.id)}
                         onChange={() => toggleDog(dog.id)}
                       />
-                      <span className="font-bold">🐾 {dog.name}</span>
+                      <span className="font-bold">{dog.name}</span>
                       <span className="text-gray-500">({dog.breed})</span>
                     </label>
                   ))}
@@ -1398,7 +1391,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         <strong>{m.name}</strong> ({m.nickname}) · {formatPhone(m.phone)}
                       </div>
                       <div className="text-gray-600">
-                        🐾 {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
+                        {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <button
@@ -1428,7 +1421,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         <strong>{m.name}</strong> ({m.nickname}) · {formatPhone(m.phone)}
                       </div>
                       <div className="text-gray-600">
-                        🐾 {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
+                        {m.dogs.map((d) => `${d.name}(${d.breed})`).join(', ')}
                       </div>
                     </div>
                   ))}
@@ -1476,7 +1469,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                           : 'bg-white text-gray-700 border-gray-200'
                       }`}
                     >
-                      🐾 {d.name}
+                      {d.name}
                       <span className="opacity-60"> ({d.owner_nickname})</span>
                     </button>
                   ))}
@@ -1510,8 +1503,8 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
                 <div className="text-[10px] font-extrabold text-amber-700">
-                  {detail.post.post_type === 'notice' ? '📢 공지사항' : '🎉 행사 안내'}
-                  {detail.post.is_pinned ? ' · 📌 필독' : ''}
+                  {detail.post.post_type === 'notice' ? '공지사항' : '행사 안내'}
+                  {detail.post.is_pinned ? ' · 필독' : ''}
                 </div>
                 <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
                 <div className="text-[11px] text-gray-400">
@@ -1533,7 +1526,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {detail.post.post_type === 'event' && (
                 <div className="border-t border-amber-100 pt-3 space-y-2">
                   <div className="text-[11px] font-extrabold text-amber-900">
-                    💬 댓글 {detail.comments.length}
+                    댓글 {detail.comments.length}
                   </div>
                   {detail.comments.length === 0 && (
                     <div className="text-[11px] text-gray-400">첫 댓글을 남겨 보세요.</div>
