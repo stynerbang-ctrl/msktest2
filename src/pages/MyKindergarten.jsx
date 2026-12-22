@@ -1542,7 +1542,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     <div key={c.id} className="bg-amber-50/70 rounded-xl px-3 py-2 text-xs space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-gray-800">
-                          {c.author_role === 'teacher' ? '👩‍🏫 ' : '🐶 '}
                           {c.author_nickname}
                         </span>
                         <span className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">

@@ -64,27 +64,8 @@ export default function App() {
     setTimeout(() => setToastMsg(''), 2800);
   };
 
-  const toggleQuickRole = () => {
-    // 로그인한 회원은 가입한 유형(보호자/선생님)으로 고정
-    if (userInfo.loggedIn) {
-      showToast('로그인한 회원은 가입 유형으로 고정됩니다.');
-      return;
-    }
-    const nextRole = role === 'owner' ? 'teacher' : 'owner';
-    setRole(nextRole);
-    setUserInfo((prev) => ({
-      ...prev,
-      nickname: nextRole === 'teacher' ? '이솔이 선생님' : '보리 보호자님'
-    }));
-    showToast(
-      nextRole === 'teacher'
-        ? '👩‍🏫 선생님 모드로 전환되었습니다.'
-        : '🐶 반려견 보호자 모드로 전환되었습니다.'
-    );
-  };
-
   return (
-    <Layout role={role} toggleQuickRole={toggleQuickRole} toastMsg={toastMsg}>
+    <Layout role={role} loggedIn={userInfo.loggedIn} toastMsg={toastMsg}>
       <Routes>
         <Route path="/" element={<Navigate to="/kindergarten" replace />} />
         <Route

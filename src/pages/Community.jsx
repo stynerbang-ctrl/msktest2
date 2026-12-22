@@ -14,7 +14,6 @@ import {
 } from '../lib/communityApi';
 
 const MAX_IMAGES = 5;
-const roleIcon = (role) => (role === 'teacher' ? '👩‍🏫' : '🐶');
 
 export default function Community({ userInfo, showToast }) {
   const navigate = useNavigate();
@@ -235,9 +234,7 @@ export default function Community({ userInfo, showToast }) {
                   )}
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-gray-400">
-                  <span>
-                    {roleIcon(p.author_role)} {p.author_nickname}
-                  </span>
+                  <span>{p.author_nickname}</span>
                   <span>{formatDate(p.created_at)}</span>
                 </div>
               </div>
@@ -276,7 +273,7 @@ export default function Community({ userInfo, showToast }) {
                 </div>
                 <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
                 <div className="text-[11px] text-gray-400">
-                  {roleIcon(detail.post.author_role)} {detail.post.author_nickname} · {formatDate(detail.post.created_at)}
+                  {detail.post.author_nickname} · {formatDate(detail.post.created_at)}
                   {detail.post.updated_at !== detail.post.created_at && ' (수정됨)'}
                 </div>
               </div>
@@ -306,9 +303,7 @@ export default function Community({ userInfo, showToast }) {
                 {detail.comments.map((c) => (
                   <div key={c.id} className="bg-amber-50/70 rounded-xl px-3 py-2 text-xs space-y-0.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-gray-800">
-                        {roleIcon(c.author_role)} {c.author_nickname}
-                      </span>
+                      <span className="font-extrabold text-gray-800">{c.author_nickname}</span>
                       <span className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
                         {formatDateTime(c.created_at)}
                         {c.mine && (
