@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
+import DiaryTab from '../components/DiaryTab';
+import DogProfileModal from '../components/DogProfileModal';
 import { fetchNearbyKindergartens, formatDistance } from '../lib/naverPlaces';
 import { formatPhone } from '../lib/authApi';
 import {
@@ -42,27 +44,6 @@ const SAMPLE_KINDERGARTENS = [
   { id: 'k2', name: '포근포근 소형견 유치원', address: '전남 여수시 학동 55-2' },
   { id: 'k3', name: '해피테일 중형견 플레이 유치원', address: '전남 광양시 중동 1318' }
 ];
-
-const INITIAL_RECORDS = {
-  '2026-12-18': {
-    date: '2026-12-18',
-    weather: '맑음',
-    photos: [
-      { id: 'p1', caption: '잔디밭에서 공 물고 달려오는 보리', url: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=80' },
-      { id: 'p2', caption: '친구들이랑 간식 기다리는 중!', url: 'https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=800&q=80' }
-    ],
-    teacherNote: '오늘 보리가 친구 초코와 30분 동안 신나게 뛰어놀았어요! 배변 상태도 아주 좋습니다.',
-    messages: [
-      { id: 'm1', sender: 'teacher', name: '이솔이 선생님', text: '보리 어머니~ 오늘 하원 시 여벌 패딩 가방에 넣어두었습니다!', time: '오후 4:15' },
-      { id: 'm2', sender: 'owner', name: '보리 보호자님', text: '감사해요 선생님! 오늘도 즐거워 보이네요ㅎㅎ', time: '오후 4:25' }
-    ],
-    diary: {
-      title: '신나는 공놀이 시간!',
-      content: '오늘 유치원에서 친구들이랑 빨간 공놀이를 햇다. 선생님이 간식도 주셔서 기분이 너무 조앗다. 내일도 또 오고십다!',
-      sourcePhotoUrl: 'https://images.unsplash.com/photo-1552053831-71594a27632d?auto=format&fit=crop&w=800&q=80'
-    }
-  }
-};
 
 export default function MyKindergarten({ role, userInfo, showToast }) {
   const navigate = useNavigate();
@@ -106,12 +87,10 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [newPostPinned, setNewPostPinned] = useState(false);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
 
-  // 날짜 / 사진 / 그림일기 상태
+  // 날짜 / 사진 상태
   const [selectedDate, setSelectedDate] = useState(todayString());
-  const [records, setRecords] = useState(INITIAL_RECORDS);
   const [slideIdx, setSlideIdx] = useState(0);
   const [chatInput, setChatInput] = useState('');
-  const [diaryKeywords, setDiaryKeywords] = useState('공놀이, 간식, 친구들');
   const touchStartX = useRef(null);
 
   // ---------- 사진 (R2 + DB) ----------
@@ -122,6 +101,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [kgDogs, setKgDogs] = useState([]); // 선생님: 우리 유치원 반려견 (직접 분류용)
   const [uploadProgress, setUploadProgress] = useState(null); // { done, total }
   const [photoDetail, setPhotoDetail] = useState(null); // 선생님: 크게 보기 + 분류 수정
+  const [isProfileOpen, setIsProfileOpen] = useState(false); // 선생님: 강아지 얼굴 등록
   const fileInputRef = useRef(null);
 
   // ---------- 특이사항 · 소통창 (반려견별) ----------
@@ -212,14 +192,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     setPickedKg(null);
     setPickedDogIds((userInfo.dogs || []).map((d) => d.id)); // 기본: 모든 반려견 선택
     setIsSearchModalOpen(true);
-  };
-  const currentRecord = records[selectedDate] || {
-    date: selectedDate,
-    weather: '맑음',
-    photos: [],
-    teacherNote: '',
-    messages: [],
-    diary: null
   };
 
   // 선생님: 네이버 검색 결과에서 유치원을 골라 DB에 등록
@@ -406,13 +378,40 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     loadPhotos(selectedDate);
   }, [isRegistered, activeTab, selectedDate, loadPhotos]);
 
-  // 선생님: 직접 분류할 때 고를 반려견 목록
+  // 선생님: 방금 올린 사진을 AI가 분류하는 동안 5초마다 결과 확인 (최대 2분)
+  const pollLeft = useRef(0);
   useEffect(() => {
-    if (!isRegistered || activeTab !== 'photo' || role !== 'teacher') return;
-    fetchKindergartenDogs()
-      .then((data) => setKgDogs(data.items))
-      .catch(() => setKgDogs([]));
-  }, [isRegistered, activeTab, role]);
+    if (role !== 'teacher' || activeTab !== 'photo' || pollLeft.current <= 0) return;
+    if (!photos.some((ph) => ph.status === 'pending')) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      pollLeft.current -= 1;
+      try {
+        const { items } = await fetchPhotos(selectedDate);
+        if (cancelled) return;
+        // 이미 보이는 사진은 주소를 그대로 써서 깜빡이지 않게
+        setPhotos((prev) =>
+          items.map((it) => ({ ...it, url: prev.find((ph) => ph.id === it.id)?.url || it.url }))
+        );
+      } catch {
+        if (!cancelled) setPhotos((prev) => [...prev]); // 잠깐 실패해도 다시 시도
+      }
+    }, 5000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [photos, role, activeTab, selectedDate]);
+
+  // 선생님: 우리 유치원 반려견 목록 (직접 분류 · 얼굴 등록 · 그림일기)
+  const loadKgDogs = useCallback(
+    () =>
+      fetchKindergartenDogs()
+        .then((data) => setKgDogs(data.items))
+        .catch(() => setKgDogs([])),
+    []
+  );
+  useEffect(() => {
+    if (!isRegistered || role !== 'teacher' || !['photo', 'diary'].includes(activeTab)) return;
+    loadKgDogs();
+  }, [isRegistered, activeTab, role, loadKgDogs]);
 
   const handlePickFiles = async (e) => {
     const files = Array.from(e.target.files || []);
@@ -424,6 +423,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         setUploadProgress({ done, total })
       );
       showToast(data.message);
+      pollLeft.current = 24;
       await loadPhotos(selectedDate);
     } catch (err) {
       showToast(err.message);
@@ -499,6 +499,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     if (ph.status === 'done') return { text: ph.dogName, cls: 'bg-amber-500 text-white' };
     if (ph.status === 'pending') return { text: '⏳ 분류 대기', cls: 'bg-gray-800/80 text-white' };
     if (ph.status === 'failed') return { text: '⚠️ 분류 오류', cls: 'bg-red-500 text-white' };
+    if (ph.suggestedDogName) return { text: `❓ ${ph.suggestedDogName}?`, cls: 'bg-white/90 text-orange-700' };
     return { text: '❓ 미분류', cls: 'bg-white/90 text-gray-700' };
   };
 
@@ -607,24 +608,6 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     } finally {
       setBusy(false);
     }
-  };
-
-  const handleGenerateDiary = () => {
-    const kws = diaryKeywords.split(',').map((s) => s.trim()).filter(Boolean);
-    const k1 = kws[0] || '친구들';
-    const k2 = kws[1] || '간식';
-    setRecords((prev) => ({
-      ...prev,
-      [selectedDate]: {
-        ...currentRecord,
-        diary: {
-          title: '오늘의 즐거운 하루!',
-          content: `오늘 유치원에서 ${k1}이랑 신나게 놀앗다. 선생님이 ${k2}도 주셔서 기분이 엄청 조앗다!`,
-          sourcePhotoUrl: currentRecord.photos[0]?.url || ''
-        }
-      }
-    }));
-    showToast('AI 그림일기(그림체 변환 + 2~3문장 작문)가 생성되었습니다!');
   };
 
   // 모달이 열릴 때 내 주변 실제 유치원 5곳을 네이버 API로 불러옵니다.
@@ -850,73 +833,15 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
             </div>
           )}
 
-          {/* 3. 그림일기 탭 (분리됨) */}
+          {/* 3. 그림일기 탭 (components/DiaryTab.jsx) */}
           {activeTab === 'diary' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-amber-200 bg-white text-xs font-bold"
-                />
-                {role === 'owner' && currentRecord.diary && (
-                  <button
-                    onClick={() => showToast('그림일기가 저장되었습니다!')}
-                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold"
-                  >
-                    <Icon name="download" className="w-3.5 h-3.5" />
-                    <span>일기 저장</span>
-                  </button>
-                )}
-              </div>
-
-              {role === 'teacher' && (
-                <div className="bg-sky-50 border border-sky-200 p-3.5 rounded-2xl space-y-2">
-                  <div className="text-xs font-extrabold text-sky-900">
-                    AI 그림일기 작성 (사진→그림체 + 키워드→2~3문장)
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={diaryKeywords}
-                      onChange={(e) => setDiaryKeywords(e.target.value)}
-                      placeholder="키워드 입력 (쉼표 구분)"
-                      className="flex-1 px-3 py-2 rounded-xl border border-sky-200 bg-white text-xs"
-                    />
-                    <button
-                      onClick={handleGenerateDiary}
-                      className="px-3 py-2 rounded-xl bg-sky-500 text-white text-xs font-extrabold shrink-0"
-                    >
-                      그림일기 작성
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {currentRecord.diary ? (
-                <div className="bg-[#FFFDF7] p-4 rounded-3xl border-2 border-amber-200 space-y-3">
-                  <div className="flex justify-between text-xs font-bold text-amber-900 border-b border-amber-200 pb-2">
-                    <span>{selectedDate}</span>
-                    <span>제목: {currentRecord.diary.title}</span>
-                  </div>
-                  {currentRecord.diary.sourcePhotoUrl && (
-                    <img
-                      src={currentRecord.diary.sourcePhotoUrl}
-                      alt="그림일기 변환 예시"
-                      className="w-full h-48 object-cover rounded-2xl border-2 border-amber-300"
-                    />
-                  )}
-                  <p className="font-handwriting text-2xl leading-snug text-gray-800 bg-white p-3.5 rounded-2xl border border-amber-100">
-                    {currentRecord.diary.content}
-                  </p>
-                </div>
-              ) : (
-                <div className="bg-white rounded-2xl p-10 text-center text-xs text-gray-400 border border-amber-100">
-                  선택한 날짜({selectedDate})에 등록된 그림일기가 없습니다.
-                </div>
-              )}
-            </div>
+            <DiaryTab
+              role={role}
+              dogs={role === 'teacher' ? kgDogs : myKgDogs}
+              selectedDate={selectedDate}
+              setSelectedDate={setSelectedDate}
+              showToast={showToast}
+            />
           )}
 
           {/* 4. 사진 탭 (R2 사진 + 특이사항 + 소통창) */}
@@ -961,6 +886,15 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   </button>
                 )}
               </div>
+
+              {role === 'teacher' && kgDogs.length > 0 && (
+                <button
+                  onClick={() => setIsProfileOpen(true)}
+                  className="w-full py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-extrabold"
+                >
+                  강아지 얼굴 등록 ({kgDogs.filter((d) => d.face_count > 0).length}/{kgDogs.length}마리)
+                </button>
+              )}
 
               {/* 이번 달 사진 있는 날 */}
               {photoDates.length > 0 && (
@@ -1024,7 +958,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       disabled={aiRunning}
                       className="w-full py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold disabled:opacity-60"
                     >
-                      {aiRunning ? 'AI 분류 중... (최대 30초)' : '분류 대기 사진 AI 분류 실행'}
+                      {aiRunning ? 'AI 분류 중... (처음에는 조금 걸려요)' : '분류 대기 사진 AI 분류 실행'}
                     </button>
                   )}
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1458,6 +1392,16 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
         </div>
       )}
 
+      {/* 선생님: 강아지 얼굴 등록 */}
+      {isProfileOpen && (
+        <DogProfileModal
+          dogs={kgDogs}
+          onChanged={loadKgDogs}
+          onClose={() => setIsProfileOpen(false)}
+          showToast={showToast}
+        />
+      )}
+
       {/* 선생님: 사진 크게 보기 + 반려견 직접 지정 / 삭제 */}
       {photoDetail && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
@@ -1479,6 +1423,15 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 )}
                 {photoDetail.classifiedBy === 'teacher' && <span className="text-gray-400"> (선생님 지정)</span>}
               </div>
+              {photoDetail.status === 'unknown' && photoDetail.suggestedDogId && (
+                <button
+                  disabled={busy}
+                  onClick={() => handleAssignDog(photoDetail.id, photoDetail.suggestedDogId)}
+                  className="w-full py-2.5 rounded-xl bg-orange-100 text-orange-900 text-xs font-extrabold disabled:opacity-60"
+                >
+                  AI 추천: {photoDetail.suggestedDogName} 맞아요
+                </button>
+              )}
               <div className="text-[11px] font-extrabold text-amber-900">이 사진의 반려견 직접 지정</div>
               {kgDogs.length === 0 ? (
                 <div className="text-[11px] text-gray-400">승인된 반려견이 없습니다.</div>

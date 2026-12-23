@@ -12,14 +12,12 @@ export const assignPhotoDog = (photoId, dogId) => post('assign', { photoId, dogI
 export const deletePhoto = (photoId) => post('remove', { photoId });
 export const runAiClassify = () => post('classify', {});
 
-// 선생님: 사진 여러 장 업로드
-// 1) 서버에서 R2 임시 업로드 주소 받기 → 2) 브라우저가 R2로 직접 올리기 → 3) 서버에 완료 알리기
-export async function uploadPhotos(date, files, onProgress) {
-  const { uploads } = await post('prepare', {
-    date,
-    files: files.map((f) => ({ name: f.name, type: f.type, size: f.size }))
-  });
+export const resetDogProfile = (dogId) => post('profileReset', { dogId });
 
+const fileInfo = (files) => files.map((f) => ({ name: f.name, type: f.type, size: f.size }));
+
+// 임시 업로드 주소로 브라우저가 R2에 직접 올리기 → 성공한 파일 경로 목록
+async function putFiles(uploads, files, onProgress) {
   let done = 0;
   onProgress?.(done, files.length);
 
@@ -47,7 +45,20 @@ export async function uploadPhotos(date, files, onProgress) {
   if (okKeys.length === 0) {
     throw new Error('사진 업로드에 실패했습니다. R2 CORS 설정을 확인해 주세요.');
   }
-  return post('confirm', { date, keys: okKeys });
+  return okKeys;
+}
+
+// 선생님: 사진 여러 장 업로드
+// 1) 서버에서 R2 임시 업로드 주소 받기 → 2) 브라우저가 R2로 직접 올리기 → 3) 서버에 완료 알리기
+export async function uploadPhotos(date, files, onProgress) {
+  const { uploads } = await post('prepare', { date, files: fileInfo(files) });
+  return post('confirm', { date, keys: await putFiles(uploads, files, onProgress) });
+}
+
+// 선생님: 강아지 얼굴 등록 (한 마리만 나온 사진 여러 장)
+export async function uploadDogProfile(dogId, files) {
+  const { uploads } = await post('profilePrepare', { dogId, files: fileInfo(files) });
+  return post('profileConfirm', { dogId, keys: await putFiles(uploads, files) });
 }
 
 // 사진 파일로 저장 ("사진 저장" 버튼)

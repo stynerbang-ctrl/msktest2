@@ -1,5 +1,5 @@
 // Cloudflare R2 연결 공통 파일 (R2는 AWS S3와 같은 방식으로 사용합니다)
-import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand, CopyObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 let client;
@@ -72,4 +72,17 @@ export async function getObjectInfo(key) {
 
 export function deleteObject(key) {
   return getClient().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+}
+
+// 파일 내용을 서버로 읽어 오기 (AI 서버에 보낼 때)
+export async function getObjectBytes(key) {
+  const res = await getClient().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+  return res.Body.transformToByteArray();
+}
+
+// 버킷 안에서 파일 복사
+export function copyObject(fromKey, toKey) {
+  return getClient().send(
+    new CopyObjectCommand({ Bucket: bucket(), Key: toKey, CopySource: `${bucket()}/${encodeURI(fromKey)}` })
+  );
 }

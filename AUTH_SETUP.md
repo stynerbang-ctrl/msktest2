@@ -264,20 +264,38 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 ---
 
-# AI 분류 서버 연결 (Google Cloud Run)
+# AI 기능 연결 (분류 · 일기 글 · 크레용 그림)
 
-파이썬 AI 서버 코드와 배포 방법은 **`ai-server/README.md`** 를 보세요.
+## 먼저 할 일 (순서대로)
 
-## Vercel 쪽 변경
+1. 학원 DB에서 `database/add_ai_features.sql`을 **한 번** 실행
+2. Vercel 환경 변수 3개 추가: `DOG_SERVER_URL`(분류 서버 주소), `DIARY_SERVER_URL`(일기 서버 주소), `AI_API_KEY`(두 서버의 API 키)
+3. 코드를 올려 배포 (환경 변수를 나중에 넣었다면 Redeploy)
+
+`VITE_`를 붙이면 키가 브라우저에 노출되니 절대 붙이지 마세요.
+예전 방식의 `AI_SERVER_URL`, `AI_SECRET`과 `ai-server/` 폴더는 더 이상 쓰지 않습니다.
+
+## 파일
 
 | 파일 | 하는 일 |
 |---|---|
-| `api/_lib/ai.js` | AI 서버에 "분류해 줘" 요청 (AI_SERVER_URL 이 비어 있으면 아무것도 안 함) |
-| `api/photos.js` | 사진 업로드가 끝나면 **자동으로** AI 서버 호출, `?action=classify`(선생님 수동 실행) 추가 |
-| `src/pages/MyKindergarten.jsx` | 선생님 사진 탭에 "분류 대기 사진 AI 분류 실행" 버튼 |
-| `package.json` | `@vercel/functions` 추가 (응답을 보낸 뒤 뒤에서 AI 서버 호출) |
+| `database/add_ai_features.sql` | `dog_embeddings` 표, `dog_photos.suggested_dog_id` 칸 추가 |
+| `api/_lib/ai.js` | AI 서버 2개 부르기 |
+| `api/_lib/classify.js` | 얼굴 정보 저장, 대기 사진 분류 |
+| `api/photos.js` | 업로드 후 자동 분류, 얼굴 등록, 선생님이 지정한 사진 학습 |
+| `api/diary.js` | 그림일기 보기·글쓰기·저장·삭제 |
+| `src/components/DogProfileModal.jsx` | 강아지 얼굴 등록 창 |
+| `src/components/DiaryTab.jsx` | 그림일기 탭 |
 
-## Vercel 환경 변수 (AI 서버 배포 후 추가)
+## 분류 규칙
 
-- `AI_SERVER_URL` : Cloud Run Service URL
-- `AI_SECRET` : AI 서버 env.yaml 의 AI_SECRET 과 같은 값
+- 한 마리만 나왔고 AI가 "확정"한 사진만 자동 분류 → 보호자에게 보임
+- 여러 마리가 나왔거나 AI가 헷갈린 사진 → 미분류 + 추천 이름 → 선생님이 확인
+- 선생님이 직접 지정한 사진(한 마리만 나온 사진)은 AI가 배워서 다음 분류에 사용
+
+## 그림일기 흐름
+
+1. 선생님: 사진 선택 + 단어 → AI 글 → 고친 뒤 저장
+2. 저장하면 사진이 R2 `diary/input/`에 복사됨
+3. Colab 노트북 6번 셀 실행 → R2 `diary/output/`에 그림 저장
+4. 화면이 10초마다 확인해서 그림이 완성되면 자동으로 보여 줌

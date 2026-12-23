@@ -9,14 +9,22 @@
 // POST ?action=assign                 선생님: 사진의 반려견을 직접 지정 (AI 수정용)
 // POST ?action=remove                 선생님: 사진 삭제 (DB + R2)
 // POST ?action=classify               선생님: AI 분류 지금 실행 (Cloud Run)
+// POST ?action=profilePrepare         선생님: 강아지 얼굴 등록용 사진 업로드 준비
+// POST ?action=profileConfirm         선생님: 올린 사진으로 강아지 얼굴 등록
+// POST ?action=profileReset           선생님: 등록한 얼굴 정보 모두 지우기
 import crypto from 'node:crypto';
 import { waitUntil } from '@vercel/functions';
 import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
 import { createUploadUrl, createViewUrl, createDownloadUrl, getObjectInfo, deleteObject } from './_lib/r2.js';
-import { aiServerConfigured, requestClassification } from './_lib/ai.js';
+import { dogServerConfigured } from './_lib/ai.js';
+import { classifyPending, learnDog } from './_lib/classify.js';
+
+// AI 분류를 기다릴 수 있게 함수 실행 시간을 넉넉히 (초)
+export const config = { maxDuration: 300 };
 
 const MAX_FILES = 30; // 한 번에 올릴 수 있는 사진 수
+const MAX_PROFILE_FILES = 10; // 얼굴 등록 사진은 한 번에 10장까지
 const MAX_SIZE = 15 * 1024 * 1024; // 사진 한 장 최대 15MB
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
@@ -27,7 +35,7 @@ export default async function handler(req, res) {
   const action = String(req.query.action || '');
   const routes = {
     GET: { list, dates, dogs, download },
-    POST: { prepare, confirm, assign, remove, classify }
+    POST: { prepare, confirm, assign, remove, classify, profilePrepare, profileConfirm, profileReset }
   };
   const fn = routes[req.method]?.[action];
   if (!fn) return res.status(404).json({ message: '알 수 없는 요청입니다.' });
@@ -66,6 +74,32 @@ function onlyTeacher(me, res) {
   return true;
 }
 
+// 우리 유치원에 다니는(승인된) 반려견인지 확인
+async function isOurDog(db, kindergartenId, dogId) {
+  const [rows] = await db.query(
+    `SELECT d.id FROM kindergarten_dogs kd
+       JOIN dogs d ON d.id = kd.dog_id
+       JOIN kindergarten_members km
+         ON km.kindergarten_id = kd.kindergarten_id AND km.user_id = d.owner_id AND km.status = 'approved'
+      WHERE kd.kindergarten_id = ? AND d.id = ?`,
+    [kindergartenId, dogId]
+  );
+  return rows.length > 0;
+}
+
+// 올릴 파일이 올바른지 확인. 문제가 있으면 안내 문구, 없으면 null
+function checkFiles(files, max) {
+  if (files.length === 0) return '사진을 선택해 주세요.';
+  if (files.length > max) return `사진은 한 번에 ${max}장까지 올릴 수 있습니다.`;
+  for (const f of files) {
+    if (!TYPES[f?.type]) return `JPG, PNG, WEBP 사진만 올릴 수 있습니다. (${f?.name || '알 수 없는 파일'})`;
+    if (!(Number(f.size) > 0) || Number(f.size) > MAX_SIZE) {
+      return `사진은 한 장에 15MB까지 올릴 수 있습니다. (${f.name})`;
+    }
+  }
+  return null;
+}
+
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
 // 보호자: 이 유치원에 등록된 내 반려견 id 목록
@@ -88,6 +122,8 @@ async function toPhotoItems(rows) {
       status: r.classify_status,
       dogId: r.dog_id,
       dogName: r.dog_name,
+      suggestedDogId: r.suggested_dog_id,
+      suggestedDogName: r.suggested_dog_name,
       confidence: r.confidence === null ? null : Number(r.confidence),
       classifiedBy: r.classified_by
     }))
@@ -96,9 +132,11 @@ async function toPhotoItems(rows) {
 
 const PHOTO_SELECT = `
   SELECT p.id, DATE_FORMAT(p.photo_date, '%Y-%m-%d') AS photo_date, p.image_url,
-         p.classify_status, p.dog_id, p.confidence, p.classified_by, d.name AS dog_name
+         p.classify_status, p.dog_id, p.confidence, p.classified_by, d.name AS dog_name,
+         p.suggested_dog_id, s.name AS suggested_dog_name
     FROM dog_photos p
-    LEFT JOIN dogs d ON d.id = p.dog_id`;
+    LEFT JOIN dogs d ON d.id = p.dog_id
+    LEFT JOIN dogs s ON s.id = p.suggested_dog_id`;
 
 // ---------- GET list ----------
 async function list(req, res, me, db, kindergartenId) {
@@ -184,7 +222,8 @@ async function download(req, res, me, db, kindergartenId) {
 async function dogs(req, res, me, db, kindergartenId) {
   if (!onlyTeacher(me, res)) return;
   const [rows] = await db.query(
-    `SELECT d.id, d.name, d.breed, u.nickname AS owner_nickname
+    `SELECT d.id, d.name, d.breed, u.nickname AS owner_nickname,
+            (SELECT COUNT(*) FROM dog_embeddings e WHERE e.dog_id = d.id) AS face_count
        FROM kindergarten_dogs kd
        JOIN dogs d ON d.id = kd.dog_id
        JOIN users u ON u.id = d.owner_id
@@ -205,19 +244,8 @@ async function prepare(req, res, me, db, kindergartenId) {
   const files = Array.isArray(body.files) ? body.files : [];
 
   if (!isDate(date)) return res.status(400).json({ message: '날짜를 확인해 주세요.' });
-  if (files.length === 0) return res.status(400).json({ message: '사진을 선택해 주세요.' });
-  if (files.length > MAX_FILES) {
-    return res.status(400).json({ message: `사진은 한 번에 ${MAX_FILES}장까지 올릴 수 있습니다.` });
-  }
-
-  for (const f of files) {
-    if (!TYPES[f?.type]) {
-      return res.status(400).json({ message: `JPG, PNG, WEBP 사진만 올릴 수 있습니다. (${f?.name || '알 수 없는 파일'})` });
-    }
-    if (!(Number(f.size) > 0) || Number(f.size) > MAX_SIZE) {
-      return res.status(400).json({ message: `사진은 한 장에 15MB까지 올릴 수 있습니다. (${f.name})` });
-    }
-  }
+  const problem = checkFiles(files, MAX_FILES);
+  if (problem) return res.status(400).json({ message: problem });
 
   // 파일 이름은 추측할 수 없는 무작위 이름으로 저장합니다.
   const uploads = await Promise.all(
@@ -275,10 +303,10 @@ async function confirm(req, res, me, db, kindergartenId) {
     saved.push(key);
   }
 
-  // 응답은 바로 보내고, 뒤에서 AI 서버에 "분류 시작" 요청 (화면은 기다리지 않음)
-  if (saved.length > 0 && aiServerConfigured()) {
+  // 응답은 바로 보내고, 뒤에서 AI 분류 (화면은 기다리지 않음)
+  if (saved.length > 0 && dogServerConfigured()) {
     waitUntil(
-      requestClassification(55000).catch((error) => console.error('AI classify request failed:', error))
+      classifyPending(db, kindergartenId, 240000).catch((error) => console.error('AI classify failed:', error))
     );
   }
   return res.status(201).json({
@@ -296,60 +324,133 @@ async function assign(req, res, me, db, kindergartenId) {
   const dogId = body.dogId === null || body.dogId === '' ? null : Number(body.dogId);
 
   const [photos] = await db.query(
-    'SELECT id FROM dog_photos WHERE id = ? AND kindergarten_id = ?',
+    'SELECT id, image_url FROM dog_photos WHERE id = ? AND kindergarten_id = ?',
     [photoId, kindergartenId]
   );
   if (photos.length === 0) return res.status(404).json({ message: '사진을 찾을 수 없습니다.' });
 
-  if (dogId !== null) {
-    // 우리 유치원에 다니는(승인된) 반려견인지 확인
-    const [ok] = await db.query(
-      `SELECT d.id FROM kindergarten_dogs kd
-         JOIN dogs d ON d.id = kd.dog_id
-         JOIN kindergarten_members km
-           ON km.kindergarten_id = kd.kindergarten_id AND km.user_id = d.owner_id AND km.status = 'approved'
-        WHERE kd.kindergarten_id = ? AND d.id = ?`,
-      [kindergartenId, dogId]
-    );
-    if (ok.length === 0) return res.status(400).json({ message: '우리 유치원 반려견만 선택할 수 있습니다.' });
+  if (dogId !== null && !(await isOurDog(db, kindergartenId, dogId))) {
+    return res.status(400).json({ message: '우리 유치원 반려견만 선택할 수 있습니다.' });
   }
 
   await db.query(
     `UPDATE dog_photos
-        SET dog_id = ?, classify_status = ?, confidence = NULL,
+        SET dog_id = ?, suggested_dog_id = NULL, classify_status = ?, confidence = NULL,
             classified_by = 'teacher', classified_at = NOW()
       WHERE id = ?`,
     [dogId, dogId === null ? 'unknown' : 'done', photoId]
   );
+
+  // 선생님이 확인한 사진만 AI가 배웁니다. (잘못 배운 내용은 지우기)
+  await db.query('DELETE FROM dog_embeddings WHERE photo_id = ?', [photoId]);
+  if (dogId !== null && dogServerConfigured()) {
+    waitUntil(
+      learnDog(db, dogId, photos[0].image_url, photoId).catch((error) => console.error('AI learn failed:', error))
+    );
+  }
   return res.status(200).json({ message: dogId === null ? '미분류로 바꿨습니다.' : '반려견을 지정했습니다.' });
 }
 
 // ---------- POST classify: AI 분류 지금 실행 ----------
-async function classify(req, res, me) {
+async function classify(req, res, me, db, kindergartenId) {
   if (!onlyTeacher(me, res)) return;
-  if (!aiServerConfigured()) {
-    return res.status(503).json({ message: 'AI 서버가 아직 연결되지 않았습니다. (AI_SERVER_URL 설정 필요)' });
+  if (!dogServerConfigured()) {
+    return res.status(503).json({ message: 'AI 분류 서버가 아직 연결되지 않았습니다. (DOG_SERVER_URL, AI_API_KEY 설정 필요)' });
   }
 
   let result;
   try {
-    result = await requestClassification(25000);
+    result = await classifyPending(db, kindergartenId, 120000);
   } catch (error) {
     console.error('AI classify failed:', error);
     return res.status(502).json({ message: 'AI 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.' });
   }
 
+  const { done, unknown, failed, left, needProfiles } = result;
   let message;
-  if (result.timeout) {
-    message = '분류를 시작했어요. 사진이 많아 시간이 걸리니 잠시 후 새로고침해 주세요.';
-  } else if (result.dryRun) {
-    message = `AI 서버 연결 확인 완료 (시험 모드: 사진 ${result.checked}장 확인, 결과는 저장하지 않음)`;
-  } else if (result.checked === 0) {
-    message = '분류할 사진이 없습니다.';
+  if (needProfiles) {
+    message = '먼저 "강아지 얼굴 등록"에서 강아지 사진을 등록해 주세요.';
+  } else if (done + unknown + failed === 0) {
+    message = left ? '잠시 후 다시 시도해 주세요.' : '분류할 사진이 없습니다.';
   } else {
-    message = `AI 분류 완료: 분류 ${result.done}장, 미분류 ${result.unknown}장${result.failed ? `, 오류 ${result.failed}장` : ''}`;
+    message = `AI 분류: 완료 ${done}장, 확인 필요 ${unknown}장`;
+    if (failed) message += `, 오류 ${failed}장`;
+    if (left) message += ` (${left}장 남음, 한 번 더 눌러 주세요)`;
   }
   return res.status(200).json({ message, result });
+}
+
+// ---------- POST profilePrepare: 얼굴 등록 사진 업로드 주소 ----------
+async function profilePrepare(req, res, me, db, kindergartenId) {
+  if (!onlyTeacher(me, res)) return;
+  const body = readBody(req);
+  const dogId = Number(body.dogId);
+  const files = Array.isArray(body.files) ? body.files : [];
+  const problem = checkFiles(files, MAX_PROFILE_FILES);
+  if (problem) return res.status(400).json({ message: problem });
+  if (!(await isOurDog(db, kindergartenId, dogId))) {
+    return res.status(400).json({ message: '우리 유치원 반려견만 등록할 수 있습니다.' });
+  }
+  const uploads = await Promise.all(
+    files.map(async (f) => {
+      const key = `profiles/${kindergartenId}/${dogId}/${crypto.randomUUID()}.${TYPES[f.type]}`;
+      return { key, contentType: f.type, uploadUrl: await createUploadUrl(key, f.type) };
+    })
+  );
+  return res.status(200).json({ uploads });
+}
+
+// ---------- POST profileConfirm: 강아지 얼굴 등록 ----------
+async function profileConfirm(req, res, me, db, kindergartenId) {
+  if (!onlyTeacher(me, res)) return;
+  if (!dogServerConfigured()) {
+    return res.status(503).json({ message: 'AI 분류 서버가 아직 연결되지 않았습니다. (DOG_SERVER_URL, AI_API_KEY 설정 필요)' });
+  }
+  const body = readBody(req);
+  const dogId = Number(body.dogId);
+  const keys = [...new Set(Array.isArray(body.keys) ? body.keys : [])];
+  if (!(await isOurDog(db, kindergartenId, dogId))) {
+    return res.status(400).json({ message: '우리 유치원 반려견만 등록할 수 있습니다.' });
+  }
+  const pattern = new RegExp(`^profiles/${kindergartenId}/${dogId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`);
+  if (keys.length === 0 || keys.length > MAX_PROFILE_FILES || keys.some((k) => !pattern.test(k))) {
+    return res.status(400).json({ message: '잘못된 사진 정보입니다.' });
+  }
+
+  const count = { ok: 0, none: 0, many: 0, error: 0 };
+  await Promise.all(
+    keys.map(async (key) => {
+      try {
+        const info = await getObjectInfo(key);
+        if (!info || info.size > MAX_SIZE) throw new Error('사진이 없거나 너무 큽니다.');
+        count[await learnDog(db, dogId, key)] += 1;
+      } catch (error) {
+        console.error('Profile photo failed:', error);
+        count.error += 1;
+      }
+      // 숫자로 바꾼 뒤에는 원본 사진이 필요 없어서 지웁니다.
+      await deleteObject(key).catch(() => {});
+    })
+  );
+
+  const notes = [];
+  if (count.none) notes.push(`강아지를 못 찾음 ${count.none}장`);
+  if (count.many) notes.push(`여러 마리가 나옴 ${count.many}장`);
+  if (count.error) notes.push(`오류 ${count.error}장`);
+  const tail = notes.length ? ` (제외: ${notes.join(', ')})` : '';
+  if (count.ok === 0) return res.status(422).json({ message: `등록하지 못했습니다.${tail}` });
+  return res.status(201).json({ message: `${count.ok}장을 등록했습니다.${tail}` });
+}
+
+// ---------- POST profileReset: 얼굴 정보 지우기 ----------
+async function profileReset(req, res, me, db, kindergartenId) {
+  if (!onlyTeacher(me, res)) return;
+  const dogId = Number(readBody(req).dogId);
+  if (!(await isOurDog(db, kindergartenId, dogId))) {
+    return res.status(400).json({ message: '우리 유치원 반려견만 바꿀 수 있습니다.' });
+  }
+  await db.query('DELETE FROM dog_embeddings WHERE dog_id = ?', [dogId]);
+  return res.status(200).json({ message: '얼굴 정보를 지웠습니다. 사진을 다시 등록해 주세요.' });
 }
 
 // ---------- POST remove: 사진 삭제 ----------
