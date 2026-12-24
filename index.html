@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>멍세권 - 반려견 유치원 & 커뮤니티 플랫폼</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      // 기본 글씨 크기: [글씨, 줄 높이]. 폰에서 잘 보이게 원래보다 3px씩 키운 값입니다.
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontSize: {
+              xs: ['15px', '20px'],
+              sm: ['17px', '24px'],
+              base: ['19px', '28px'],
+              lg: ['21px', '32px'],
+              xl: ['23px', '32px'],
+              '2xl': ['27px', '36px']
+            }
+          }
+        }
+      };
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">

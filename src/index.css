@@ -4,6 +4,9 @@ body {
   margin: 0;
   padding: 0;
   -webkit-tap-highlight-color: transparent;
+  /* 단어 중간에서 줄이 바뀌지 않게 (너무 긴 단어만 예외) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .font-handwriting {
   font-family: 'Gaegu', cursive;

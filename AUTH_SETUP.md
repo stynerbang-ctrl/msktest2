@@ -283,7 +283,8 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 | `api/_lib/ai.js` | AI 서버 2개 부르기 |
 | `api/_lib/classify.js` | 얼굴 정보 저장, 대기 사진 분류 |
 | `api/photos.js` | 업로드 후 자동 분류, 얼굴 등록, 선생님이 지정한 사진 학습 |
-| `api/diary.js` | 그림일기 보기·글쓰기·저장·삭제 |
+| `api/_lib/draw.js` | 사진을 크레파스 그림으로 바꾸기 (Workers AI) |
+| `api/diary.js` | 그림일기 보기·글쓰기·저장·다시 그리기·삭제 |
 | `src/components/DogProfileModal.jsx` | 강아지 얼굴 등록 창 |
 | `src/components/DiaryTab.jsx` | 그림일기 탭 |
 
@@ -296,6 +297,13 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 ## 그림일기 흐름
 
 1. 선생님: 사진 선택 + 단어 → AI 글 → 고친 뒤 저장
-2. 저장하면 사진이 R2 `diary/input/`에 복사됨
-3. Colab 노트북 6번 셀 실행 → R2 `diary/output/`에 그림 저장
-4. 화면이 10초마다 확인해서 그림이 완성되면 자동으로 보여 줌
+2. 글이 먼저 저장되고, 뒤에서 Cloudflare Workers AI가 크레파스 그림을 그림 (몇 초)
+3. 그림은 R2 `diary/output/`에 저장되고, 화면이 3초마다 확인해서 자동으로 보여 줌
+4. 마음에 안 들면 선생님이 **그림 다시 그리기**를 누름 (실패해도 예전 그림은 남음)
+
+### 그림 AI 연결
+
+- Vercel 환경 변수 1개 추가: `CF_AI_TOKEN`(Workers AI용 API 토큰). 계정 ID는 `R2_ACCOUNT_ID`를 같이 씁니다.
+- 견본 그림: `api/_lib/diary-sample.png` (바꾸려면 같은 이름의 PNG로 덮어쓰기)
+- 무료 사용량은 하루 10,000뉴런, 그림 1장에 약 37뉴런. 다 쓰면 글은 저장되고 그림만 실패로 표시됩니다.
+- `CF_AI_TOKEN`을 지우면 예전 방식(사진을 `diary/input/`에 복사 → Colab 노트북이 그림)으로 돌아갑니다.

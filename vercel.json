@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/diary.js": { "includeFiles": "api/_lib/diary-sample.png" }
+  },
   "rewrites": [
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]

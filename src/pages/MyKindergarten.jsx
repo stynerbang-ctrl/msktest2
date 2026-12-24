@@ -706,7 +706,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
       {userInfo.loggedIn && role === 'owner' && ownerStatus === 'approved' && myKindergarten && (
         <div className="mx-4 mt-3 rounded-2xl px-4 py-2.5 bg-white border border-amber-100 text-xs font-extrabold text-gray-700">
           {myKindergarten.name}
-          <span className="ml-1 text-[11px] font-bold text-amber-700">
+          <span className="ml-1 text-[14px] font-bold text-amber-700">
             ({myKgDogs.map((d) => d.name).join(', ')})
           </span>
         </div>
@@ -755,7 +755,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
           ) : (
             <>
               {role === 'owner' && ownerStatus === 'rejected' && (
-                <div className="text-[11px] text-red-500 font-bold bg-red-50 rounded-xl p-2.5">
+                <div className="text-[14px] text-red-500 font-bold bg-red-50 rounded-xl p-2.5">
                   '{myKindergarten?.name}' 등록 신청이 거부되었습니다. 다시 신청할 수 있어요.
                 </div>
               )}
@@ -813,16 +813,16 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     >
                       <div className="flex items-center gap-1.5">
                         {post.is_pinned ? (
-                          <span className="shrink-0 text-[10px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md">
+                          <span className="shrink-0 text-[13px] font-extrabold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md">
                             필독
                           </span>
                         ) : null}
                         <span className="text-xs font-extrabold text-gray-900 truncate">{post.title}</span>
                         {activeTab === 'event' && post.comment_count > 0 && (
-                          <span className="shrink-0 text-[11px] font-extrabold text-amber-600">[{post.comment_count}]</span>
+                          <span className="shrink-0 text-[14px] font-extrabold text-amber-600">[{post.comment_count}]</span>
                         )}
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-gray-400">
+                      <div className="flex items-center justify-between text-[14px] text-gray-400">
                         <span>작성자: {post.author_nickname}</span>
                         <span>{formatDate(post.created_at)}</span>
                       </div>
@@ -899,12 +899,12 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {/* 이번 달 사진 있는 날 */}
               {photoDates.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 items-center">
-                  <span className="text-[10px] text-gray-500">이번 달 사진</span>
+                  <span className="text-[13px] text-gray-500">이번 달 사진</span>
                   {photoDates.map((d) => (
                     <button
                       key={d.date}
                       onClick={() => setSelectedDate(d.date)}
-                      className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                      className={`px-2 py-0.5 rounded-lg text-[13px] font-bold border ${
                         d.date === selectedDate
                           ? 'bg-amber-500 text-white border-amber-500'
                           : 'bg-white text-amber-800 border-amber-200'
@@ -924,7 +924,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     <button
                       key={d.id}
                       onClick={() => { setDogFilter(d.id); setSlideIdx(0); }}
-                      className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                      className={`px-3 py-1 rounded-full text-[14px] font-extrabold ${
                         dogFilter === d.id ? 'bg-amber-900 text-white' : 'bg-white text-gray-600 border border-gray-200'
                       }`}
                     >
@@ -947,10 +947,10 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               ) : role === 'teacher' ? (
                 /* 선생님: 사진 전체를 격자로 + 분류 상태 표시 */
                 <div className="space-y-2">
-                  <div className="text-[11px] text-gray-500">
+                  <div className="text-[14px] text-gray-500">
                     총 {photos.length}장 · 분류 완료 {photos.filter((ph) => ph.status === 'done').length}장 ·
                     대기 {photos.filter((ph) => ph.status === 'pending').length}장
-                    <span className="ml-1 text-gray-400">(사진을 누르면 직접 분류·삭제)</span>
+                    <span className="inline-block text-gray-400">(사진을 누르면 직접 분류·삭제)</span>
                   </div>
                   {photos.some((ph) => ph.status === 'pending') && (
                     <button
@@ -971,7 +971,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                           className="relative aspect-square rounded-xl overflow-hidden bg-gray-100"
                         >
                           <img src={ph.url} alt="" loading="lazy" className="w-full h-full object-cover" />
-                          <span className={`absolute left-1 bottom-1 px-1.5 py-0.5 rounded-md text-[9px] font-extrabold ${badge.cls}`}>
+                          <span className={`absolute left-1 bottom-1 px-1.5 py-0.5 rounded-md text-[12px] font-extrabold ${badge.cls}`}>
                             {badge.text}
                           </span>
                         </button>
@@ -1034,7 +1034,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               ) : (
                 <>
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-extrabold text-amber-900">
+                    <div className="text-[14px] font-extrabold text-amber-900">
                       {role === 'teacher' ? '특이사항·소통창을 볼 반려견' : '반려견 선택'}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1042,7 +1042,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         <button
                           key={d.id}
                           onClick={() => setNoteDogId(d.id)}
-                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+                          className={`px-3 py-1 rounded-full text-[14px] font-extrabold border ${
                             noteDogId === d.id
                               ? 'bg-amber-500 text-white border-amber-500'
                               : 'bg-white text-gray-700 border-gray-200'
@@ -1064,7 +1064,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         {Number(selectedDate.slice(5, 7))}/{Number(selectedDate.slice(8))} 선생님 특이사항
                       </div>
                       {noteUpdatedAt && noteText && (
-                        <span className="text-[10px] text-gray-400">{formatDateTime(noteUpdatedAt)} 저장</span>
+                        <span className="text-[13px] text-gray-400">{formatDateTime(noteUpdatedAt)} 저장</span>
                       )}
                     </div>
                     {noteLoading ? (
@@ -1106,7 +1106,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     </div>
                     <div ref={chatBoxRef} className="p-3 bg-[#F4F6F8] space-y-2 max-h-60 overflow-y-auto">
                       {chatMessages.length === 0 && (
-                        <div className="py-4 text-center text-[11px] text-gray-400">
+                        <div className="py-4 text-center text-[14px] text-gray-400">
                           아직 대화가 없습니다. 첫 메시지를 보내 보세요.
                         </div>
                       )}
@@ -1117,16 +1117,16 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         return (
                           <React.Fragment key={m.id}>
                             {showDay && (
-                              <div className="text-center text-[10px] text-gray-400 py-1">— {day} —</div>
+                              <div className="text-center text-[13px] text-gray-400 py-1">— {day} —</div>
                             )}
                             <div className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
                               {!m.mine && (
-                                <span className="text-[10px] text-gray-500 mb-0.5">
+                                <span className="text-[13px] text-gray-500 mb-0.5">
                                   {m.sender_nickname}
                                 </span>
                               )}
                               <div className="flex items-end gap-1 max-w-[90%]">
-                                {m.mine && <span className="text-[9px] text-gray-400 shrink-0">{time}</span>}
+                                {m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
                                 <div
                                   className={`px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
                                     m.mine ? 'bg-amber-400 text-amber-950' : 'bg-white text-gray-800 border border-gray-200'
@@ -1134,7 +1134,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                                 >
                                   {m.message}
                                 </div>
-                                {!m.mine && <span className="text-[9px] text-gray-400 shrink-0">{time}</span>}
+                                {!m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
                               </div>
                             </div>
                           </React.Fragment>
@@ -1189,7 +1189,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   placeholder="유치원 이름 또는 주소 검색"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs"
                 />
-                <div className="text-[10px] text-gray-500 px-1">
+                <div className="text-[13px] text-gray-500 px-1">
                   {nearbyLoading
                     ? '내 주변 유치원을 찾고 있어요...'
                     : nearbyError && !nearbyKgs.length
@@ -1197,7 +1197,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       : `${nearbyArea} 주변 유치원 ${nearbyKgs.length}곳 (가까운 순)`}
                 </div>
                 {!nearbyLoading && nearbyError && (
-                  <div className="text-[11px] text-amber-700 bg-amber-50 rounded-xl p-2.5 space-y-1">
+                  <div className="text-[14px] text-amber-700 bg-amber-50 rounded-xl p-2.5 space-y-1">
                     <div>{nearbyError}</div>
                     <button
                       onClick={() => setNearbyReloadKey((n) => n + 1)}
@@ -1221,11 +1221,11 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
                         {k.distance != null && (
-                          <span className="text-[11px] font-extrabold text-amber-600 shrink-0">{formatDistance(k.distance)}</span>
+                          <span className="text-[14px] font-extrabold text-amber-600 shrink-0">{formatDistance(k.distance)}</span>
                         )}
                       </div>
-                      <div className="text-[11px] text-gray-500">{k.address}</div>
-                      {k.phone && <div className="text-[10px] text-gray-400 mt-0.5">{k.phone}</div>}
+                      <div className="text-[14px] text-gray-500">{k.address}</div>
+                      {k.phone && <div className="text-[13px] text-gray-400 mt-0.5">{k.phone}</div>}
                     </button>
                   ))}
                   {!nearbyLoading && filteredKindergartens.length === 0 && (
@@ -1245,7 +1245,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   placeholder="유치원 이름 또는 주소 검색"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs"
                 />
-                <div className="text-[10px] text-gray-500 px-1">
+                <div className="text-[13px] text-gray-500 px-1">
                   선생님이 멍세권에 등록한 유치원만 보여요.
                 </div>
                 <div className="space-y-2 max-h-56 overflow-y-auto">
@@ -1259,8 +1259,8 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       className="w-full text-left p-3 rounded-2xl border border-amber-100 hover:bg-amber-50"
                     >
                       <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
-                      <div className="text-[11px] text-gray-500">{k.address}</div>
-                      <div className="text-[10px] text-gray-400 mt-0.5">선생님 {k.teacher_nickname}</div>
+                      <div className="text-[14px] text-gray-500">{k.address}</div>
+                      <div className="text-[13px] text-gray-400 mt-0.5">선생님 {k.teacher_nickname}</div>
                     </button>
                   ))}
                   {!registeredLoading && registeredKgs.length === 0 && (
@@ -1279,9 +1279,9 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               <>
                 <div className="bg-amber-50 rounded-2xl p-3 text-xs">
                   <div className="font-extrabold text-gray-900">{pickedKg.name}</div>
-                  <div className="text-[11px] text-gray-500">{pickedKg.address}</div>
+                  <div className="text-[14px] text-gray-500">{pickedKg.address}</div>
                 </div>
-                <div className="text-[11px] font-extrabold text-amber-900">이 유치원에 다니는 반려견을 선택하세요</div>
+                <div className="text-[14px] font-extrabold text-amber-900">이 유치원에 다니는 반려견을 선택하세요</div>
                 <div className="space-y-2">
                   {(userInfo.dogs || []).map((dog) => (
                     <label
@@ -1339,7 +1339,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
 
               {!membersLoading && (
                 <>
-                  <div className="text-[11px] font-extrabold text-amber-900">
+                  <div className="text-[14px] font-extrabold text-amber-900">
                     승인 대기 ({members.filter((m) => m.status === 'pending').length})
                   </div>
                   {members.filter((m) => m.status === 'pending').length === 0 && (
@@ -1372,7 +1372,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     </div>
                   ))}
 
-                  <div className="pt-2 text-[11px] font-extrabold text-amber-900">
+                  <div className="pt-2 text-[14px] font-extrabold text-amber-900">
                     우리 유치원 회원 ({members.filter((m) => m.status === 'approved').length})
                   </div>
                   {members.filter((m) => m.status === 'approved').map((m) => (
@@ -1432,9 +1432,9 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   AI 추천: {photoDetail.suggestedDogName} 맞아요
                 </button>
               )}
-              <div className="text-[11px] font-extrabold text-amber-900">이 사진의 반려견 직접 지정</div>
+              <div className="text-[14px] font-extrabold text-amber-900">이 사진의 반려견 직접 지정</div>
               {kgDogs.length === 0 ? (
-                <div className="text-[11px] text-gray-400">승인된 반려견이 없습니다.</div>
+                <div className="text-[14px] text-gray-400">승인된 반려견이 없습니다.</div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {kgDogs.map((d) => (
@@ -1442,7 +1442,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       key={d.id}
                       disabled={busy}
                       onClick={() => handleAssignDog(photoDetail.id, d.id)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[14px] font-bold border ${
                         photoDetail.dogId === d.id
                           ? 'bg-amber-500 text-white border-amber-500'
                           : 'bg-white text-gray-700 border-gray-200'
@@ -1481,12 +1481,12 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
           <div className="bg-white w-full max-w-[390px] max-h-[85vh] rounded-3xl p-5 flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
-                <div className="text-[10px] font-extrabold text-amber-700">
+                <div className="text-[13px] font-extrabold text-amber-700">
                   {detail.post.post_type === 'notice' ? '공지사항' : '행사 안내'}
                   {detail.post.is_pinned ? ' · 필독' : ''}
                 </div>
                 <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[14px] text-gray-400">
                   {detail.post.author_nickname} · {formatDate(detail.post.created_at)}
                   {detail.post.updated_at !== detail.post.created_at && ' (수정됨)'}
                 </div>
@@ -1504,11 +1504,11 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               {/* 행사 글: 댓글 */}
               {detail.post.post_type === 'event' && (
                 <div className="border-t border-amber-100 pt-3 space-y-2">
-                  <div className="text-[11px] font-extrabold text-amber-900">
+                  <div className="text-[14px] font-extrabold text-amber-900">
                     댓글 {detail.comments.length}
                   </div>
                   {detail.comments.length === 0 && (
-                    <div className="text-[11px] text-gray-400">첫 댓글을 남겨 보세요.</div>
+                    <div className="text-[14px] text-gray-400">첫 댓글을 남겨 보세요.</div>
                   )}
                   {detail.comments.map((c) => (
                     <div key={c.id} className="bg-amber-50/70 rounded-xl px-3 py-2 text-xs space-y-0.5">
@@ -1516,7 +1516,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                         <span className="font-extrabold text-gray-800">
                           {c.author_nickname}
                         </span>
-                        <span className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
+                        <span className="flex items-center gap-2 text-[13px] text-gray-400 shrink-0">
                           {formatDateTime(c.created_at)}
                           {c.canDelete && (
                             <button

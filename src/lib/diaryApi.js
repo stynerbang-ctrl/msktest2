@@ -9,6 +9,7 @@ export const fetchDiary = (dogId, date) => request(`${BASE}?action=get&dogId=${d
 export const wakeDiaryServer = () => post('wake', {});
 export const writeDiaryText = (dogId, keywords) => post('write', { dogId, keywords });
 export const saveDiary = (diary) => post('save', diary);
+export const redrawDiary = (dogId, date) => post('redraw', { dogId, date });
 export const deleteDiary = (dogId, date) => post('remove', { dogId, date });
 
 // 그림 + 글을 그림일기 한 장(PNG)으로 만들어 내려받기

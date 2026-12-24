@@ -8,6 +8,7 @@ import {
   deleteDiary,
   downloadDiaryImage,
   fetchDiary,
+  redrawDiary,
   saveDiary,
   wakeDiaryServer,
   writeDiaryText
@@ -24,7 +25,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
   const [photos, setPhotos] = useState([]); // 선생님: 그날 이 반려견 사진
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(EMPTY);
-  const [working, setWorking] = useState(''); // '' | write | save | remove | download
+  const [working, setWorking] = useState(''); // '' | write | save | redraw | remove | download
   const [server, setServer] = useState('checking'); // checking | ready | off
   const viewing = useRef(''); // 지금 보고 있는 반려견·날짜 (늦게 온 답 무시용)
 
@@ -70,10 +71,10 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
       .finally(() => viewing.current === key && setLoading(false));
   }, [dogId, selectedDate, isTeacher, load]);
 
-  // 그림을 그리는 동안 10초마다 완성됐는지 확인
+  // 그림을 그리는 동안 3초마다 완성됐는지 확인
   useEffect(() => {
     if (diary?.picture !== 'drawing') return;
-    const timer = setInterval(() => load().catch(() => {}), 10000);
+    const timer = setInterval(() => load().catch(() => {}), 3000);
     return () => clearInterval(timer);
   }, [diary?.picture, load]);
 
@@ -121,6 +122,13 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
       await load();
     });
   };
+
+  const handleRedraw = () =>
+    run('redraw', async () => {
+      const data = await redrawDiary(dogId, selectedDate);
+      showToast(data.message);
+      await load();
+    });
 
   const handleDownload = () =>
     run('download', async () => {
@@ -177,7 +185,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
             key={d.id}
             onClick={() => setDogId(d.id)}
             disabled={Boolean(working)}
-            className={`px-3 py-1 rounded-full text-[11px] font-extrabold border ${
+            className={`px-3 py-1 rounded-full text-[14px] font-extrabold border ${
               dogId === d.id ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-gray-700 border-gray-200'
             }`}
           >
@@ -245,7 +253,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
               </button>
             </div>
             {server === 'checking' && (
-              <div className="text-[11px] text-gray-500">AI 일기 서버를 준비하고 있어요. 처음에는 1~2분 걸릴 수 있어요.</div>
+              <div className="text-[14px] text-gray-500">AI 일기 서버를 준비하고 있어요. 처음에는 1~2분 걸릴 수 있어요.</div>
             )}
           </div>
 
@@ -310,7 +318,11 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
               {diary.picture === 'drawing'
                 ? '🖍️ 크레용으로 그림을 그리고 있어요. 완성되면 여기에 나타나요!'
                 : diary.picture === 'failed'
-                  ? isTeacher ? '그림을 만들지 못했어요. 수정을 눌러 다시 저장해 주세요.' : '그림을 준비하고 있어요.'
+                  ? isTeacher
+                    ? diary.failReason === 'limit'
+                      ? '오늘 그릴 수 있는 그림을 모두 그렸어요. 내일 다시 그려 주세요. (글은 저장됐어요)'
+                      : `그림을 만들지 못했어요. ${diary.canRedraw ? '그림 다시 그리기를' : '수정을 눌러 다시 저장을'} 해 주세요.`
+                    : '그림을 준비하고 있어요.'
                   : '그림이 없는 일기예요.'}
             </div>
           )}
@@ -319,6 +331,11 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
           </p>
           {isTeacher && (
             <div className="grid grid-cols-2 gap-2 text-xs font-extrabold">
+              {diary.canRedraw && (
+                <button disabled={Boolean(working)} onClick={handleRedraw} className="col-span-2 py-2 rounded-xl bg-sky-100 text-sky-900 disabled:opacity-60">
+                  {working === 'redraw' ? '🖍️ 다시 그리는 중...' : '🖍️ 그림 다시 그리기'}
+                </button>
+              )}
               <button disabled={Boolean(working)} onClick={handleRemove} className="py-2 rounded-xl bg-gray-100 text-red-600">
                 삭제
               </button>

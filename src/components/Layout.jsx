@@ -18,7 +18,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
               <h1 className="text-sm font-black text-amber-950 tracking-tight leading-none">
                 멍세권
               </h1>
-              <span className="text-[10px] font-semibold text-amber-600">
+              <span className="text-[13px] font-semibold text-amber-600">
                 반려견 유치원 &amp; 육아 커뮤니티
               </span>
             </div>
@@ -27,7 +27,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
           {/* 로그인하면 회원 유형만 표시, 로그인 전에는 로그인 버튼 */}
           {loggedIn ? (
             <span
-              className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold shadow-2xs ${
+              className={`px-3 py-1.5 rounded-full text-[14px] font-extrabold shadow-2xs ${
                 role === 'teacher' ? 'bg-amber-900 text-amber-100' : 'bg-amber-100 text-amber-900'
               }`}
             >
@@ -36,7 +36,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
           ) : (
             <button
               onClick={() => navigate('/login')}
-              className="px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-amber-500 text-white shadow-2xs"
+              className="px-3 py-1.5 rounded-full text-[14px] font-extrabold bg-amber-500 text-white shadow-2xs"
             >
               로그인
             </button>
@@ -64,7 +64,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
             }
           >
             <Icon name="home" className="w-5 h-5" />
-            <span className="text-[11px]">내 유치원</span>
+            <span className="text-[14px]">내 유치원</span>
           </NavLink>
 
           <NavLink
@@ -76,7 +76,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
             }
           >
             <Icon name="mapPin" className="w-5 h-5" />
-            <span className="text-[11px]">내 주변</span>
+            <span className="text-[14px]">내 주변</span>
           </NavLink>
 
           <NavLink
@@ -88,7 +88,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
             }
           >
             <Icon name="community" className="w-5 h-5" />
-            <span className="text-[11px]">커뮤니티</span>
+            <span className="text-[14px]">커뮤니티</span>
           </NavLink>
 
           <NavLink
@@ -100,7 +100,7 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
             }
           >
             <Icon name="user" className="w-5 h-5" />
-            <span className="text-[11px]">로그인</span>
+            <span className="text-[14px]">로그인</span>
           </NavLink>
         </nav>
       </div>

@@ -230,10 +230,10 @@ export default function Community({ userInfo, showToast }) {
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-extrabold text-gray-900 truncate">{p.title}</span>
                   {p.comment_count > 0 && (
-                    <span className="shrink-0 text-[11px] font-extrabold text-amber-600">[{p.comment_count}]</span>
+                    <span className="shrink-0 text-[14px] font-extrabold text-amber-600">[{p.comment_count}]</span>
                   )}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-gray-400">
+                <div className="flex items-center justify-between text-[14px] text-gray-400">
                   <span>{p.author_nickname}</span>
                   <span>{formatDate(p.created_at)}</span>
                 </div>
@@ -242,7 +242,7 @@ export default function Community({ userInfo, showToast }) {
                 <div className="relative shrink-0">
                   <img src={p.thumb_url} alt="" loading="lazy" className="w-12 h-12 rounded-lg object-cover bg-gray-100" />
                   {p.image_count > 1 && (
-                    <span className="absolute right-0.5 bottom-0.5 px-1 rounded bg-black/60 text-white text-[9px] font-bold">
+                    <span className="absolute right-0.5 bottom-0.5 px-1 rounded bg-black/60 text-white text-[12px] font-bold">
                       +{p.image_count - 1}
                     </span>
                   )}
@@ -268,11 +268,11 @@ export default function Community({ userInfo, showToast }) {
           <div className="bg-white w-full max-w-[390px] max-h-[88vh] rounded-3xl p-5 flex flex-col gap-3">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1 min-w-0">
-                <div className="text-[10px] font-extrabold text-amber-700">
+                <div className="text-[13px] font-extrabold text-amber-700">
                   {detail.post.board_type === 'qna' ? '육아QnA' : '육아템'}
                 </div>
                 <h3 className="text-sm font-extrabold text-gray-900 break-words">{detail.post.title}</h3>
-                <div className="text-[11px] text-gray-400">
+                <div className="text-[14px] text-gray-400">
                   {detail.post.author_nickname} · {formatDate(detail.post.created_at)}
                   {detail.post.updated_at !== detail.post.created_at && ' (수정됨)'}
                 </div>
@@ -296,15 +296,15 @@ export default function Community({ userInfo, showToast }) {
 
               {/* 댓글 */}
               <div className="border-t border-amber-100 pt-3 space-y-2">
-                <div className="text-[11px] font-extrabold text-amber-900">댓글 {detail.comments.length}</div>
+                <div className="text-[14px] font-extrabold text-amber-900">댓글 {detail.comments.length}</div>
                 {detail.comments.length === 0 && (
-                  <div className="text-[11px] text-gray-400">첫 댓글을 남겨 보세요.</div>
+                  <div className="text-[14px] text-gray-400">첫 댓글을 남겨 보세요.</div>
                 )}
                 {detail.comments.map((c) => (
                   <div key={c.id} className="bg-amber-50/70 rounded-xl px-3 py-2 text-xs space-y-0.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-extrabold text-gray-800">{c.author_nickname}</span>
-                      <span className="flex items-center gap-2 text-[10px] text-gray-400 shrink-0">
+                      <span className="flex items-center gap-2 text-[13px] text-gray-400 shrink-0">
                         {formatDateTime(c.created_at)}
                         {c.mine && (
                           <button onClick={() => handleDeleteComment(c.id)} className="text-red-400 font-bold">
@@ -392,7 +392,7 @@ export default function Community({ userInfo, showToast }) {
 
             {/* 사진 */}
             <div className="space-y-1.5">
-              <div className="text-[11px] font-extrabold text-gray-600">
+              <div className="text-[14px] font-extrabold text-gray-600">
                 사진 ({imageCount}/{MAX_IMAGES})
               </div>
               <div className="flex flex-wrap gap-2">
@@ -402,7 +402,7 @@ export default function Community({ userInfo, showToast }) {
                     <button
                       type="button"
                       onClick={() => setKeptImages((prev) => prev.filter((x) => x.key !== img.key))}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-800 text-white text-[10px]"
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-800 text-white text-[13px]"
                     >
                       ✕
                     </button>
@@ -414,7 +414,7 @@ export default function Community({ userInfo, showToast }) {
                     <button
                       type="button"
                       onClick={() => setNewFiles((prev) => prev.filter((x) => x.preview !== f.preview))}
-                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-800 text-white text-[10px]"
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gray-800 text-white text-[13px]"
                     >
                       ✕
                     </button>

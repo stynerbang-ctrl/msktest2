@@ -48,7 +48,7 @@ export default function DogProfileModal({ dogs, onChanged, onClose, showToast })
             <Icon name="x" className="w-5 h-5 text-gray-500" />
           </button>
         </div>
-        <p className="text-[11px] text-gray-600 leading-relaxed bg-amber-50 rounded-xl p-2.5">
+        <p className="text-[14px] text-gray-600 leading-relaxed bg-amber-50 rounded-xl p-2.5">
           그 강아지 <strong>한 마리만</strong> 나온 사진을 5장 정도 등록해 주세요. 모든 강아지를 등록해야 정확해요.
         </p>
         <input
@@ -92,7 +92,7 @@ export default function DogProfileModal({ dogs, onChanged, onClose, showToast })
             </div>
           ))}
         </div>
-        {result && <p role="status" className="text-[11px] text-gray-700">{result}</p>}
+        {result && <p role="status" className="text-[14px] text-gray-700">{result}</p>}
       </div>
     </div>
   );

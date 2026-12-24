@@ -80,6 +80,11 @@ export async function getObjectBytes(key) {
   return res.Body.transformToByteArray();
 }
 
+// 서버에서 만든 파일 저장하기
+export function putObject(key, body, contentType) {
+  return getClient().send(new PutObjectCommand({ Bucket: bucket(), Key: key, Body: body, ContentType: contentType }));
+}
+
 // 버킷 안에서 파일 복사
 export function copyObject(fromKey, toKey) {
   return getClient().send(
