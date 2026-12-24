@@ -538,7 +538,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     return () => { cancelled = true; };
   }, [isRegistered, activeTab, noteDogId, selectedDate]);
 
-  // 소통창: 처음 불러오고, 10초마다 새 메시지만 가져오기
+  // 소통창: 고른 날짜의 대화를 불러오고, 10초마다 새 메시지만 가져오기
   useEffect(() => {
     if (!isRegistered || activeTab !== 'photo' || !noteDogId) return;
     let cancelled = false;
@@ -547,7 +547,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
 
     const load = async () => {
       try {
-        const data = await fetchMessages(noteDogId, lastId);
+        const data = await fetchMessages(noteDogId, selectedDate, lastId);
         if (cancelled || data.items.length === 0) return;
         lastId = data.items[data.items.length - 1].id;
         setChatMessages((prev) => {
@@ -561,7 +561,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     load();
     const timer = setInterval(load, 10000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, [isRegistered, activeTab, noteDogId]);
+  }, [isRegistered, activeTab, noteDogId, selectedDate]);
 
   // 새 메시지가 오면 맨 아래로 스크롤
   useEffect(() => {
@@ -591,6 +591,11 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     try {
       const data = await sendMessage(noteDogId, text);
       setChatInput('');
+      // 화면을 켜 둔 채 자정이 지났으면 오늘 대화로 이동
+      if (selectedDate !== todayString()) {
+        setSelectedDate(todayString());
+        return;
+      }
       // 내가 보낸 메시지는 바로 화면에 추가
       setChatMessages((prev) => [
         ...prev,
@@ -1099,7 +1104,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   {/* 소통창 */}
                   <div className="bg-white rounded-2xl border border-amber-200 overflow-hidden">
                     <div className="px-4 py-2.5 bg-amber-100/70 text-xs font-extrabold text-amber-950">
-                      선생님 · 보호자 소통창
+                      {Number(selectedDate.slice(5, 7))}/{Number(selectedDate.slice(8))} 선생님 · 보호자 소통창
                       <span className="font-bold text-amber-800">
                         {' '}({noteDogs.find((d) => d.id === noteDogId)?.name})
                       </span>
@@ -1107,57 +1112,65 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     <div ref={chatBoxRef} className="p-3 bg-[#F4F6F8] space-y-2 max-h-60 overflow-y-auto">
                       {chatMessages.length === 0 && (
                         <div className="py-4 text-center text-[14px] text-gray-400">
-                          아직 대화가 없습니다. 첫 메시지를 보내 보세요.
+                          {selectedDate === todayString()
+                            ? '오늘은 아직 대화가 없습니다. 첫 메시지를 보내 보세요.'
+                            : '이 날짜에는 대화가 없습니다.'}
                         </div>
                       )}
-                      {chatMessages.map((m, i) => {
-                        const day = formatDate(m.created_at);
-                        const showDay = i === 0 || formatDate(chatMessages[i - 1].created_at) !== day;
+                      {chatMessages.map((m) => {
                         const time = formatDateTime(m.created_at).split(' ').slice(1).join(' ');
                         return (
-                          <React.Fragment key={m.id}>
-                            {showDay && (
-                              <div className="text-center text-[13px] text-gray-400 py-1">— {day} —</div>
+                          <div key={m.id} className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
+                            {!m.mine && (
+                              <span className="text-[13px] text-gray-500 mb-0.5">
+                                {m.sender_nickname}
+                              </span>
                             )}
-                            <div className={`flex flex-col ${m.mine ? 'items-end' : 'items-start'}`}>
-                              {!m.mine && (
-                                <span className="text-[13px] text-gray-500 mb-0.5">
-                                  {m.sender_nickname}
-                                </span>
-                              )}
-                              <div className="flex items-end gap-1 max-w-[90%]">
-                                {m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
-                                <div
-                                  className={`px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
-                                    m.mine ? 'bg-amber-400 text-amber-950' : 'bg-white text-gray-800 border border-gray-200'
-                                  }`}
-                                >
-                                  {m.message}
-                                </div>
-                                {!m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
+                            <div className="flex items-end gap-1 max-w-[90%]">
+                              {m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
+                              <div
+                                className={`px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words ${
+                                  m.mine ? 'bg-amber-400 text-amber-950' : 'bg-white text-gray-800 border border-gray-200'
+                                }`}
+                              >
+                                {m.message}
                               </div>
+                              {!m.mine && <span className="text-[12px] text-gray-400 shrink-0">{time}</span>}
                             </div>
-                          </React.Fragment>
+                          </div>
                         );
                       })}
                     </div>
-                    <form onSubmit={handleSendChat} className="p-2 flex gap-2 bg-white border-t border-gray-100">
-                      <input
-                        type="text"
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        maxLength={1000}
-                        placeholder="메시지를 입력하세요..."
-                        className="flex-1 px-3 py-2 rounded-full bg-gray-100 text-xs focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        disabled={busy || !chatInput.trim()}
-                        className="w-8 h-8 rounded-full bg-amber-500 text-white flex items-center justify-center disabled:opacity-50"
-                      >
-                        <Icon name="send" className="w-4 h-4" />
-                      </button>
-                    </form>
+                    {/* 메시지는 보낸 날에 저장되므로, 지난 날짜에서는 보기만 합니다 */}
+                    {selectedDate === todayString() ? (
+                      <form onSubmit={handleSendChat} className="p-2 flex gap-2 bg-white border-t border-gray-100">
+                        <input
+                          type="text"
+                          value={chatInput}
+                          onChange={(e) => setChatInput(e.target.value)}
+                          maxLength={1000}
+                          placeholder="메시지를 입력하세요..."
+                          className="flex-1 min-w-0 px-3 py-2 rounded-full bg-gray-100 text-xs focus:outline-none"
+                        />
+                        <button
+                          type="submit"
+                          disabled={busy || !chatInput.trim()}
+                          className="shrink-0 w-9 h-9 rounded-full bg-amber-500 text-white flex items-center justify-center disabled:opacity-50"
+                        >
+                          <Icon name="send" className="w-4 h-4" />
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="p-2 pl-4 flex items-center justify-between gap-2 bg-white border-t border-gray-100">
+                        <span className="text-[14px] text-gray-500">지난 대화는 볼 수만 있어요.</span>
+                        <button
+                          onClick={() => setSelectedDate(todayString())}
+                          className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-[14px] font-extrabold"
+                        >
+                          오늘 대화 쓰기
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </>
               )}

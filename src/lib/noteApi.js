@@ -7,6 +7,6 @@ const post = (action, body) =>
 
 export const fetchNote = (dogId, date) => request(`${BASE}?action=note&dogId=${dogId}&date=${date}`);
 export const saveNote = (dogId, date, content) => post('saveNote', { dogId, date, content });
-export const fetchMessages = (dogId, after = 0) =>
-  request(`${BASE}?action=messages&dogId=${dogId}&after=${after}`);
+export const fetchMessages = (dogId, date, after = 0) =>
+  request(`${BASE}?action=messages&dogId=${dogId}&date=${date}&after=${after}`);
 export const sendMessage = (dogId, message) => post('send', { dogId, message });

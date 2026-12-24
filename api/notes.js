@@ -2,7 +2,7 @@
 //
 // GET  ?action=note&dogId=&date=YYYY-MM-DD   그 날짜 특이사항
 // POST ?action=saveNote                       선생님: { dogId, date, content } (내용을 비우면 삭제)
-// GET  ?action=messages&dogId=&after=         소통창 메시지 (after=마지막 id 이후만)
+// GET  ?action=messages&dogId=&date=&after=   그 날짜(한국 시간)의 소통창 메시지 (after=마지막 id 이후만)
 // POST ?action=send                           { dogId, message }
 import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
@@ -98,22 +98,31 @@ async function saveNote(req, res, me, db, kindergartenId, dogId, params) {
 
 // ---------- GET messages ----------
 async function messages(req, res, me, db, kindergartenId, dogId, params) {
+  if (!isDate(params.date)) return res.status(400).json({ message: '날짜를 확인해 주세요.' });
   const after = Number(params.after) || 0;
+  // 한국 시간 0시부터 다음 날 0시 전까지 (DB 서버의 시간대 설정과 상관없이 같은 결과)
+  const dayStart = Date.parse(`${params.date}T00:00:00+09:00`) / 1000;
+  if (Number.isNaN(dayStart)) return res.status(400).json({ message: '날짜를 확인해 주세요.' });
   const [rows] = await db.query(
     `SELECT * FROM (
-        SELECT m.id, m.message, m.created_at, m.sender_id,
+        SELECT m.id, m.message, UNIX_TIMESTAMP(m.created_at) AS sent_at, m.sender_id,
                u.nickname AS sender_nickname, u.role AS sender_role
           FROM diary_messages m
           JOIN users u ON u.id = m.sender_id
          WHERE m.kindergarten_id = ? AND m.dog_id = ? AND m.id > ?
+          AND m.created_at >= FROM_UNIXTIME(?) AND m.created_at < FROM_UNIXTIME(?)
          ORDER BY m.id DESC
          LIMIT 100
      ) recent
      ORDER BY id`,
-    [kindergartenId, dogId, after]
+    [kindergartenId, dogId, after, dayStart, dayStart + 86400]
   );
   return res.status(200).json({
-    items: rows.map((r) => ({ ...r, mine: r.sender_id === me.id }))
+    items: rows.map(({ sent_at, ...r }) => ({
+      ...r,
+      created_at: new Date(Number(sent_at) * 1000).toISOString(),
+      mine: r.sender_id === me.id
+    }))
   });
 }
 
