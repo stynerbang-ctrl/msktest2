@@ -10,6 +10,15 @@ const CATEGORIES = [
   { id: 'hospital', label: '동물병원', query: '동물병원', keywords: ['동물병원', '동물의료', '수의'] }
 ];
 
+// 업체 하나가 여러 업종에 들어갈 수 있도록 업종 목록을 구합니다.
+// ① 그 업종으로 검색했을 때 나왔거나 ② 업체 이름·네이버 업종에 keywords가 들어 있으면 포함
+function findCategories(place, foundIds) {
+  const text = `${place.title} ${place.naverCategory}`.replace(/\s/g, '');
+  return CATEGORIES.filter(
+    (item) => item.id !== 'all' && (foundIds.includes(item.id) || item.keywords.some((word) => text.includes(word)))
+  );
+}
+
 export default function MyNearby({ userAddress, showToast }) {
   const mapElement = useRef(null);
   const mapObject = useRef(null);
@@ -23,7 +32,7 @@ export default function MyNearby({ userAddress, showToast }) {
   const [mapCenter, setMapCenter] = useState(null);
   const [areaName, setAreaName] = useState('현재 위치 확인 중');
   const [places, setPlaces] = useState([]);
-  const [category, setCategory] = useState('all');
+  const [selectedIds, setSelectedIds] = useState([]); // 선택한 업종들 (비어 있으면 전체)
   const [sortBy, setSortBy] = useState('distance');
   const [loading, setLoading] = useState(false);
   const [mapMoved, setMapMoved] = useState(false);
@@ -64,13 +73,17 @@ export default function MyNearby({ userAddress, showToast }) {
           const { lat, lng } = coordinates;
           const title = cleanTitle(place.title);
           const address = place.roadAddress || place.address || '';
-          const duplicate = collected.some((saved) => saved.title === title && saved.address === address);
-          if (duplicate) return;
+          // 다른 업종 검색에서 이미 나온 업체면 새로 넣지 않고 업종만 추가
+          const saved = collected.find((one) => one.title === title && one.address === address);
+          if (saved) {
+            if (!saved.foundIds.includes(item.id)) saved.foundIds.push(item.id);
+            return;
+          }
           collected.push({
-            id: `${item.id}-${title}-${address}`,
+            id: `${title}-${address}`,
             title,
-            categoryId: item.id,
-            categoryLabel: item.label,
+            foundIds: [item.id],
+            naverCategory: cleanTitle(place.category),
             address,
             link: place.link,
             lat,
@@ -80,7 +93,11 @@ export default function MyNearby({ userAddress, showToast }) {
         });
       });
 
-      setPlaces(collected.sort((a, b) => a.distance - b.distance));
+      const withCategories = collected.map((place) => {
+        const found = findCategories(place, place.foundIds);
+        return { ...place, categoryIds: found.map((c) => c.id), categoryLabel: found.map((c) => c.label).join(' · ') };
+      });
+      setPlaces(withCategories.sort((a, b) => a.distance - b.distance));
       setMapCenter(center);
       setSelectedPlace(null);
       if (!collected.length) setError(`${searchArea} 주변에서 검색된 시설이 없습니다. 다른 지역이나 검색어로 다시 시도해 주세요.`);
@@ -146,12 +163,19 @@ export default function MyNearby({ userAddress, showToast }) {
     return () => { cancelled = true; };
   }, [searchPlaces]);
 
+  // 선택한 업종 중 하나라도 해당하는 업체만 표시 (목록과 지도 번호가 같은 순서를 씁니다)
+  const visiblePlaces = useMemo(() => {
+    const filtered = places.filter(
+      (place) => selectedIds.length === 0 || place.categoryIds.some((id) => selectedIds.includes(id))
+    );
+    return filtered.sort((a, b) => sortBy === 'distance' ? a.distance - b.distance : a.title.localeCompare(b.title, 'ko'));
+  }, [places, selectedIds, sortBy]);
+
   useEffect(() => {
     if (!naverReady || !mapObject.current || !window.naver?.maps) return;
     markers.current.forEach((marker) => marker.setMap(null));
     markers.current = [];
 
-    const visiblePlaces = places.filter((place) => category === 'all' || place.categoryId === category);
     visiblePlaces.forEach((place, index) => {
       const marker = new window.naver.maps.Marker({
         position: new window.naver.maps.LatLng(place.lat, place.lng),
@@ -170,12 +194,13 @@ export default function MyNearby({ userAddress, showToast }) {
     });
 
     if (userMarker.current) userMarker.current.setMap(mapObject.current);
-  }, [places, category, naverReady]);
+  }, [visiblePlaces, naverReady]);
 
-  const visiblePlaces = useMemo(() => {
-    const filtered = places.filter((place) => category === 'all' || place.categoryId === category);
-    return [...filtered].sort((a, b) => sortBy === 'distance' ? a.distance - b.distance : a.title.localeCompare(b.title, 'ko'));
-  }, [places, category, sortBy]);
+  // 업종 버튼: 누를 때마다 선택/해제, '전체'는 선택을 모두 지움
+  const toggleCategory = (id) => {
+    if (id === 'all') setSelectedIds([]);
+    else setSelectedIds((prev) => (prev.includes(id) ? prev.filter((one) => one !== id) : [...prev, id]));
+  };
 
   const moveToCurrentLocation = () => {
     if (!currentPosition || !mapObject.current || !window.naver?.maps) return;
@@ -210,11 +235,14 @@ export default function MyNearby({ userAddress, showToast }) {
       </div>
 
       <div className="px-4 py-3 bg-white border-b border-gray-100 flex gap-2 overflow-x-auto no-scrollbar">
-        {CATEGORIES.map((item) => (
-          <button key={item.id} onClick={() => setCategory(item.id)} className={`px-3 py-2 rounded-full text-xs font-extrabold shrink-0 ${category === item.id ? 'bg-[#03C75A] text-white' : 'bg-gray-100 text-gray-600'}`}>
-            {item.label}
-          </button>
-        ))}
+        {CATEGORIES.map((item) => {
+          const active = item.id === 'all' ? selectedIds.length === 0 : selectedIds.includes(item.id);
+          return (
+            <button key={item.id} type="button" aria-pressed={active} onClick={() => toggleCategory(item.id)} className={`px-3 py-2 rounded-full text-xs font-extrabold shrink-0 ${active ? 'bg-[#03C75A] text-white' : 'bg-gray-100 text-gray-600'}`}>
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="relative h-[340px] bg-[#E9F2E6] border-b border-gray-200">
@@ -245,17 +273,24 @@ export default function MyNearby({ userAddress, showToast }) {
         {!loading && !error && visiblePlaces.length === 0 && <div className="bg-white rounded-2xl p-5 text-center text-sm text-gray-500">검색된 시설이 없습니다.</div>}
 
         {!loading && visiblePlaces.map((place, index) => (
-          <button key={place.id} onClick={() => selectPlace(place)} className={`w-full text-left bg-white p-4 rounded-2xl border shadow-sm space-y-2 ${selectedPlace?.id === place.id ? 'border-[#03C75A]' : 'border-gray-100'}`}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-gray-900">{index + 1}. {place.title}</div>
-                <div className="text-[13px] text-[#03C75A] font-bold mt-1">{place.categoryLabel}</div>
+          <div key={place.id} className={`bg-white rounded-2xl border shadow-sm ${selectedPlace?.id === place.id ? 'border-[#03C75A]' : 'border-gray-100'}`}>
+            <button type="button" onClick={() => selectPlace(place)} className="w-full text-left p-4 space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-gray-900">{index + 1}. {place.title}</div>
+                  <div className="text-[13px] text-[#03C75A] font-bold mt-1">{place.categoryLabel}</div>
+                </div>
+                <span className="text-xs font-extrabold text-[#03C75A] shrink-0">{formatDistance(place.distance)}</span>
               </div>
-              <span className="text-xs font-extrabold text-[#03C75A] shrink-0">{formatDistance(place.distance)}</span>
-            </div>
-            <div className="text-[14px] text-gray-500">{place.address || '주소 정보 없음'}</div>
-            {place.link && <div className="text-[13px] text-blue-600">네이버 업체 정보 검색 결과</div>}
-          </button>
+              <div className="text-[14px] text-gray-500">{place.address || '주소 정보 없음'}</div>
+            </button>
+            {/* 업체가 네이버에 등록한 홈페이지·블로그·SNS 주소가 있을 때만 표시 */}
+            {/^https?:\/\//i.test(place.link || '') && (
+              <a href={place.link} target="_blank" rel="noopener noreferrer" className="inline-block px-4 pb-4 text-[14px] font-bold text-blue-600 underline">
+                홈페이지 보기
+              </a>
+            )}
+          </div>
         ))}
         <p className="text-[13px] leading-relaxed text-gray-400">검색 결과는 네이버 지역 검색 API에 등록된 업체 기준이며, 모든 주변 시설이 표시되는 것은 아닙니다. 거리는 직선거리로 실제 이동 거리와 다를 수 있습니다.</p>
       </div>
