@@ -11,7 +11,7 @@ import {
 
 const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs';
 
-export default function Login({ userInfo, onLogin, onLogout, onUserChange, onWithdrawn, showToast }) {
+export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, showToast }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState('login'); // login | signup
   const [selectedRole, setSelectedRole] = useState('owner');
@@ -65,7 +65,7 @@ export default function Login({ userInfo, onLogin, onLogout, onUserChange, onWit
     }
   };
 
-  // ---------- 로그인된 상태: 내 정보 + 로그아웃 ----------
+  // ---------- 로그인된 상태: 내 정보 (로그아웃 버튼은 Layout.jsx 상단에 있음) ----------
   if (userInfo.loggedIn) {
     return (
       <div className="p-5 pb-24 space-y-4">
@@ -103,13 +103,6 @@ export default function Login({ userInfo, onLogin, onLogout, onUserChange, onWit
               비밀번호 변경
             </button>
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="w-full py-3 rounded-2xl bg-gray-200 text-gray-700 text-xs font-extrabold"
-          >
-            로그아웃
-          </button>
           <div className="text-center">
             <button
               type="button"

@@ -73,7 +73,7 @@ export default function App() {
   };
 
   return (
-    <Layout role={role} loggedIn={userInfo.loggedIn} toastMsg={toastMsg}>
+    <Layout role={role} loggedIn={userInfo.loggedIn} onLogout={handleLogout} toastMsg={toastMsg}>
       <Routes>
         <Route path="/" element={<Navigate to="/kindergarten" replace />} />
         <Route
@@ -94,7 +94,6 @@ export default function App() {
             <Login
               userInfo={userInfo}
               onLogin={handleLogin}
-              onLogout={handleLogout}
               onUserChange={handleLogin}
               onWithdrawn={handleWithdrawn}
               showToast={showToast}

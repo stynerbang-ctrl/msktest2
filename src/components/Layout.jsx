@@ -1,11 +1,19 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import Intro from './Intro';
 import { LogoPin, LogoName } from './Logo';
 
-export default function Layout({ children, role, loggedIn, toastMsg }) {
+export default function Layout({ children, role, loggedIn, onLogout, toastMsg }) {
   const navigate = useNavigate();
+  const [askLogout, setAskLogout] = useState(false); // 로그아웃 확인창
+
+  // 확인창에서 로그아웃을 누르면: 로그인 화면으로 이동 (보던 회원 정보가 화면에 남지 않게)
+  const confirmLogout = () => {
+    setAskLogout(false);
+    onLogout();
+    navigate('/login');
+  };
 
   return (
     <div className="min-h-screen flex justify-center bg-[#EAE4DC]">
@@ -20,15 +28,24 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
             </h1>
           </div>
 
-          {/* 로그인하면 회원 유형만 표시, 로그인 전에는 로그인 버튼 */}
+          {/* 로그인하면 회원 유형 + 로그아웃 버튼, 로그인 전에는 로그인 버튼 */}
           {loggedIn ? (
-            <span
-              className={`px-3 py-1.5 rounded-full text-[14px] font-extrabold shadow-2xs ${
-                role === 'teacher' ? 'bg-amber-900 text-amber-100' : 'bg-amber-100 text-amber-900'
-              }`}
-            >
-              {role === 'teacher' ? '선생님' : '보호자'}
-            </span>
+            <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+              <span
+                className={`px-3 py-1.5 rounded-full text-[14px] font-extrabold shadow-2xs ${
+                  role === 'teacher' ? 'bg-amber-900 text-amber-100' : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {role === 'teacher' ? '선생님' : '보호자'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setAskLogout(true)}
+                className="px-3 py-1.5 rounded-full text-[14px] font-extrabold bg-gray-200 text-gray-700 shadow-2xs"
+              >
+                로그아웃
+              </button>
+            </div>
           ) : (
             <button
               onClick={() => navigate('/login')}
@@ -41,6 +58,37 @@ export default function Layout({ children, role, loggedIn, toastMsg }) {
 
         {/* 메인 컨텐츠 */}
         <main className="flex-1">{children}</main>
+
+        {/* 로그아웃 확인창 */}
+        {askLogout && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="로그아웃 확인"
+              className="bg-white w-full max-w-[340px] rounded-3xl p-5 space-y-4 text-center"
+            >
+              <h2 className="text-sm font-black text-amber-950">로그아웃할까요?</h2>
+              <p className="text-xs text-gray-700">작성 중인 내용이 있다면 저장되지 않아요.</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAskLogout(false)}
+                  className="py-3 rounded-2xl bg-gray-200 text-gray-700 text-xs font-extrabold"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmLogout}
+                  className="py-3 rounded-2xl bg-amber-500 text-white text-xs font-extrabold"
+                >
+                  로그아웃
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 토스트 알림 */}
         {toastMsg && (
