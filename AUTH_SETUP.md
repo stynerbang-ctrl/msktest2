@@ -16,7 +16,7 @@
 | `src/App.jsx` | 진짜 로그인 정보로 `userInfo`/`role` 설정 |
 | `.env.example`, `.gitignore` | 환경 변수 예시, 비밀 파일 깃 업로드 방지 |
 
-`database/schema.sql`은 **수정하지 않았습니다.** 기존 `users`, `dogs` 테이블을 그대로 씁니다.
+`database/schema.sql`은 테이블 17개를 모두 담은 **최종본**입니다. 회원 기능은 `users`, `dogs` 테이블을 씁니다.
 
 ## 저장 방식
 
@@ -137,7 +137,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 ## ⚠️ 먼저 할 일: 댓글 테이블 추가
 
-학원 DB에서 `database/add_post_comments.sql`을 **한 번** 실행하세요.
+새 DB라면 `database/schema.sql`에 들어 있어서 따로 할 일이 없습니다. (학원 DB에는 이미 적용됨)
 행사 댓글을 저장할 `kindergarten_post_comments` 테이블이 새로 만들어집니다.
 (글은 기존 `kindergarten_posts` 테이블을 그대로 씁니다.)
 
@@ -145,7 +145,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 | 파일 | 하는 일 |
 |---|---|
-| `database/add_post_comments.sql` | 행사 댓글 테이블 생성 |
+| `database/schema.sql` | 행사 댓글 테이블 생성 |
 | `api/posts.js` | 목록·상세·작성·수정·삭제·댓글 작성/삭제 |
 | `src/lib/postApi.js` | 화면에서 위 API를 부르는 함수 + 날짜 표시 함수 |
 | `src/pages/MyKindergarten.jsx` | 제목만 보이는 목록, 상세 보기 모달, 수정/삭제, 댓글 |
@@ -181,7 +181,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 ## ⚠️ 먼저 할 일
 
-1. 학원 DB에서 `database/add_photo_classify.sql`을 **한 번** 실행 (dog_photos에 분류 상태 칸 추가)
+1. `dog_photos`의 분류 상태 칸은 `database/schema.sql`에 포함 (학원 DB에는 이미 적용됨)
 2. 새 패키지 설치: `npm install` (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`)
 3. Vercel 환경 변수 4개: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
 4. R2 버킷 CORS에 `https://msktest2.vercel.app`, `http://localhost:3000` (GET, PUT) 허용
@@ -190,7 +190,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 | 파일 | 하는 일 |
 |---|---|
-| `database/add_photo_classify.sql` | `classify_status`, `confidence`, `classified_by`, `classified_at` 칸 추가 |
+| `database/schema.sql` | `classify_status`, `confidence`, `classified_by`, `classified_at` 칸 추가 |
 | `api/_lib/r2.js` | R2 연결, 임시 업로드/보기 주소 만들기, 삭제 |
 | `api/photos.js` | 업로드 준비·완료, 날짜별 목록, 사진 있는 날짜, 직접 분류, 삭제 |
 | `src/lib/photoApi.js` | 화면에서 쓰는 함수 (여러 장 업로드, 사진 저장) |
@@ -276,7 +276,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 ## 먼저 할 일 (순서대로)
 
-1. 학원 DB에서 `database/add_ai_features.sql`을 **한 번** 실행
+1. AI 기능용 표와 칸은 `database/schema.sql`에 포함 (학원 DB에는 이미 적용됨)
 2. Vercel 환경 변수 3개 추가: `DOG_SERVER_URL`(분류 서버 주소), `DIARY_SERVER_URL`(일기 서버 주소), `AI_API_KEY`(두 서버의 API 키)
 3. 코드를 올려 배포 (환경 변수를 나중에 넣었다면 Redeploy)
 
@@ -287,7 +287,7 @@ if (me.role !== 'teacher') return res.status(403).json({ message: '선생님만 
 
 | 파일 | 하는 일 |
 |---|---|
-| `database/add_ai_features.sql` | `dog_embeddings` 표, `dog_photos.suggested_dog_id` 칸 추가 |
+| `database/schema.sql` | `dog_embeddings` 표, `dog_photos.suggested_dog_id` 칸 추가 |
 | `api/_lib/ai.js` | AI 서버 2개 부르기 |
 | `api/_lib/classify.js` | 얼굴 정보 저장, 대기 사진 분류 |
 | `api/photos.js` | 업로드 후 자동 분류, 얼굴 등록, 선생님이 지정한 사진 학습 |

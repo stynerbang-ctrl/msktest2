@@ -1,3 +1,9 @@
+-- ==========================================
+-- 멍세권 데이터베이스 최종본 (테이블 17개)
+-- 빈 DB에 처음 만들 때 이 파일 하나만 실행하면 됩니다.
+-- 이미 만들어진 학원 DB에는 다시 실행할 필요가 없습니다.
+-- ==========================================
+
 
 USE sc_25K_DA7_p2_2;
 
@@ -126,11 +132,23 @@ CREATE TABLE IF NOT EXISTS kindergarten_posts (
 -- ==========================================
 -- 7. 유치원 반려견 사진
 -- AI 분류 전에는 dog_id가 NULL일 수 있음
+-- image_url에는 사진 주소가 아니라 Cloudflare R2 안의 파일 경로가 들어감
+-- (예: photos/3/2026-12-22/xxxx.jpg)
 -- ==========================================
 CREATE TABLE IF NOT EXISTS dog_photos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     kindergarten_id INT NOT NULL,
     dog_id INT NULL,
+    suggested_dog_id INT NULL
+        COMMENT 'AI가 확신하지 못한 사진의 추천 반려견',
+    classify_status ENUM('pending', 'done', 'unknown', 'failed')
+        NOT NULL DEFAULT 'pending'
+        COMMENT 'pending: 분류 대기, done: 완료, unknown: 미분류, failed: 오류',
+    confidence DECIMAL(5, 4) NULL
+        COMMENT 'AI 확신도 0~1',
+    classified_by ENUM('ai', 'teacher') NULL
+        COMMENT '누가 분류했는지',
+    classified_at TIMESTAMP NULL,
     photo_date DATE NOT NULL,
     image_url VARCHAR(500) NOT NULL,
     caption VARCHAR(200),
@@ -146,8 +164,13 @@ CREATE TABLE IF NOT EXISTS dog_photos (
     FOREIGN KEY (uploaded_by)
         REFERENCES users(id),
 
+    CONSTRAINT fk_dog_photos_suggested
+        FOREIGN KEY (suggested_dog_id)
+        REFERENCES dogs(id) ON DELETE SET NULL,
+
     INDEX idx_dog_photos_date (kindergarten_id, photo_date),
-    INDEX idx_dog_photos_dog (dog_id, photo_date)
+    INDEX idx_dog_photos_dog (dog_id, photo_date),
+    INDEX idx_dog_photos_status (classify_status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -329,6 +352,48 @@ CREATE TABLE IF NOT EXISTS community_post_images (
         REFERENCES community_posts(id) ON DELETE CASCADE,
 
     INDEX idx_community_post_images (post_id, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ==========================================
+-- 16. 유치원 행사 게시글 댓글
+-- (공지사항은 댓글 없음, 행사 글에만 사용)
+-- ==========================================
+CREATE TABLE IF NOT EXISTS kindergarten_post_comments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    post_id INT NOT NULL,
+    author_id INT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (post_id)
+        REFERENCES kindergarten_posts(id) ON DELETE CASCADE,
+
+    FOREIGN KEY (author_id)
+        REFERENCES users(id) ON DELETE CASCADE,
+
+    INDEX idx_kg_post_comments (post_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ==========================================
+-- 17. 강아지 얼굴 정보 (AI 사진 분류용)
+-- 사진 1장 = 숫자 512개
+-- ==========================================
+CREATE TABLE IF NOT EXISTS dog_embeddings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    dog_id INT NOT NULL,
+    photo_id INT NULL UNIQUE,          -- 선생님이 직접 지정한 유치원 사진에서 배운 경우
+    embedding TEXT NOT NULL,           -- [0.01, -0.02, ...] JSON 글자
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (dog_id)
+        REFERENCES dogs(id) ON DELETE CASCADE,
+
+    FOREIGN KEY (photo_id)
+        REFERENCES dog_photos(id) ON DELETE CASCADE,
+
+    INDEX idx_dog_embeddings_dog (dog_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
