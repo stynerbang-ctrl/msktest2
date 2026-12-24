@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadNaverMaps, getCurrentPosition, reverseGeocode, normalizePlaceCoordinates, distanceInMeters, formatDistance, cleanTitle } from '../lib/naverPlaces';
+import { findScore, scoresInArea } from '../data/kindergartenScores';
 
 const CATEGORIES = [
   { id: 'all', label: '전체', query: '' },
@@ -17,6 +18,12 @@ function findCategories(place, foundIds) {
   return CATEGORIES.filter(
     (item) => item.id !== 'all' && (foundIds.includes(item.id) || item.keywords.some((word) => text.includes(word)))
   );
+}
+
+// 추천순: 점수 높은 순 → 분석할 후기가 부족한 곳 → 점수 없는 곳 (같으면 가까운 순)
+function compareRecommend(a, b) {
+  const value = (place) => (place.rating ? (place.rating.enough ? place.rating.score : 0) : -1);
+  return value(b) - value(a) || a.distance - b.distance;
 }
 
 export default function MyNearby({ userAddress, showToast }) {
@@ -88,8 +95,30 @@ export default function MyNearby({ userAddress, showToast }) {
             link: place.link,
             lat,
             lng,
-            distance: distanceInMeters(center, { lat, lng })
+            distance: distanceInMeters(center, { lat, lng }),
+            rating: findScore(title, address)
           });
+        });
+      });
+
+      // 네이버는 업종마다 5곳까지만 주므로, 점수가 있는데 빠진 유치원을 추가
+      scoresInArea(searchArea).forEach((one) => {
+        const saved = collected.find((place) => place.rating === one);
+        if (saved) {
+          if (!saved.foundIds.includes('kindergarten')) saved.foundIds.push('kindergarten');
+          return;
+        }
+        collected.push({
+          id: `${one.name}-${one.address}`,
+          title: one.name,
+          foundIds: ['kindergarten'],
+          naverCategory: one.category,
+          address: one.address,
+          link: one.link,
+          lat: one.lat,
+          lng: one.lng,
+          distance: distanceInMeters(center, one),
+          rating: one
         });
       });
 
@@ -168,7 +197,7 @@ export default function MyNearby({ userAddress, showToast }) {
     const filtered = places.filter(
       (place) => selectedIds.length === 0 || place.categoryIds.some((id) => selectedIds.includes(id))
     );
-    return filtered.sort((a, b) => sortBy === 'distance' ? a.distance - b.distance : a.title.localeCompare(b.title, 'ko'));
+    return filtered.sort((a, b) => sortBy === 'recommend' ? compareRecommend(a, b) : a.distance - b.distance);
   }, [places, selectedIds, sortBy]);
 
   useEffect(() => {
@@ -260,17 +289,21 @@ export default function MyNearby({ userAddress, showToast }) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-sm font-extrabold text-gray-900">주변 시설 <span className="text-[#03C75A]">{visiblePlaces.length}</span>곳</div>
-            <div className="text-[13px] text-gray-500 mt-1">현재 위치와 시설 좌표 사이의 직선거리</div>
+            <div className="text-[13px] text-gray-500 mt-1">{sortBy === 'recommend' ? 'AI 분석 점수가 높은 순서' : '현재 위치와 시설 좌표 사이의 직선거리'}</div>
           </div>
           <div className="flex bg-gray-100 p-1 rounded-xl text-[14px] font-extrabold shrink-0">
             <button onClick={() => setSortBy('distance')} className={`px-3 py-2 rounded-lg ${sortBy === 'distance' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>거리순</button>
-            <button onClick={() => setSortBy('recommend')} disabled className="px-3 py-2 rounded-lg text-gray-400 opacity-60" title="추천순은 추후 추가됩니다.">추천순</button>
+            <button onClick={() => setSortBy('recommend')} className={`px-3 py-2 rounded-lg ${sortBy === 'recommend' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>추천순</button>
           </div>
         </div>
 
         {loading && <div className="bg-white rounded-2xl p-5 text-center text-sm text-gray-500">주변 시설을 검색하고 있어요...</div>}
         {!loading && error && <div className="bg-white rounded-2xl p-4 border border-amber-200 text-sm text-gray-600">{error}<button onClick={() => currentPosition && searchPlaces(currentPosition, window.naver)} className="block mt-3 text-[#03C75A] font-extrabold">다시 검색하기</button></div>}
         {!loading && !error && visiblePlaces.length === 0 && <div className="bg-white rounded-2xl p-5 text-center text-sm text-gray-500">검색된 시설이 없습니다.</div>}
+
+        {!loading && !error && sortBy === 'recommend' && visiblePlaces.length > 0 && !visiblePlaces.some((place) => place.rating) && (
+          <div className="bg-amber-50 rounded-2xl p-3 text-[14px] text-amber-900">AI 분석 점수는 순천 · 여수 · 광양의 강아지 유치원에만 있어요. 점수가 없는 곳은 가까운 순서로 보여 드려요.</div>
+        )}
 
         {!loading && visiblePlaces.map((place, index) => (
           <div key={place.id} className={`bg-white rounded-2xl border shadow-sm ${selectedPlace?.id === place.id ? 'border-[#03C75A]' : 'border-gray-100'}`}>
@@ -282,6 +315,18 @@ export default function MyNearby({ userAddress, showToast }) {
                 </div>
                 <span className="text-xs font-extrabold text-[#03C75A] shrink-0">{formatDistance(place.distance)}</span>
               </div>
+              {place.rating && (
+                <div className="text-[14px]">
+                  {place.rating.enough ? (
+                    <>
+                      <span className="font-extrabold text-amber-600">★ {place.rating.score.toFixed(1)}</span>
+                      <span className="text-gray-500"> AI 분석 점수 · 후기 문장 {place.rating.sentences.toLocaleString()}개</span>
+                    </>
+                  ) : (
+                    <span className="text-gray-500">분석할 후기가 부족해요</span>
+                  )}
+                </div>
+              )}
               <div className="text-[14px] text-gray-500">{place.address || '주소 정보 없음'}</div>
             </button>
             {/* 업체가 네이버에 등록한 홈페이지·블로그·SNS 주소가 있을 때만 표시 */}
@@ -292,6 +337,7 @@ export default function MyNearby({ userAddress, showToast }) {
             )}
           </div>
         ))}
+        <p className="text-[13px] leading-relaxed text-gray-400">AI 분석 점수는 온라인 후기를 AI가 분석해 5점 만점으로 계산한 참고용 점수이며, 이용자가 직접 매긴 별점이 아닙니다.</p>
         <p className="text-[13px] leading-relaxed text-gray-400">검색 결과는 네이버 지역 검색 API에 등록된 업체 기준이며, 모든 주변 시설이 표시되는 것은 아닙니다. 거리는 직선거리로 실제 이동 거리와 다를 수 있습니다.</p>
       </div>
     </div>
