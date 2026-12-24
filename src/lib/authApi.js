@@ -55,6 +55,17 @@ export async function fetchMe() {
   }
 }
 
+// ---------- 회원정보 수정 · 비밀번호 · 탈퇴 · 찾기 (api/auth/account.js) ----------
+const account = (action, body) =>
+  request(`/api/auth/account?action=${action}`, body && { method: 'POST', body: JSON.stringify(body) });
+
+export const updateProfile = (form) => account('update', form); // { message, user }
+export const changePassword = (password, newPassword) => account('changePassword', { password, newPassword });
+export const fetchWithdrawInfo = () => account('withdrawInfo');
+export const withdraw = (password) => account('withdraw', { password, agree: true });
+export const findId = (name, nickname) => account('findId', { name, nickname });
+export const resetPassword = (form) => account('resetPassword', form);
+
 export function logout() {
   localStorage.removeItem(TOKEN_KEY);
 }

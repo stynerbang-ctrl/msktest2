@@ -9,6 +9,8 @@
 | `api/auth/signup.js` | `POST /api/auth/signup` 회원가입 → `users`, `dogs` 테이블에 저장 |
 | `api/auth/login.js` | `POST /api/auth/login` 로그인 (휴대폰 번호 + 비밀번호) |
 | `api/auth/me.js` | `GET /api/auth/me` 새로고침해도 로그인 유지 |
+| `api/auth/account.js` | 회원정보 수정, 비밀번호 변경, 회원탈퇴, 아이디·비밀번호 찾기 (`?action=`으로 구분) |
+| `src/components/AccountModals.jsx` | 위 기능들의 창 |
 | `src/lib/authApi.js` | 화면에서 위 API를 부르는 함수 |
 | `src/pages/Login.jsx` | 반려견 여러 마리 추가/삭제, 비밀번호 확인, 오류 표시, 로그아웃 |
 | `src/App.jsx` | 진짜 로그인 정보로 `userInfo`/`role` 설정 |
@@ -22,6 +24,12 @@
 - 비밀번호는 bcrypt로 암호화(해시)해서 `password_hash`에 저장합니다. DB를 열어도 원래 비밀번호는 보이지 않습니다.
 - 보호자 가입 시 `users` 1줄 + `dogs` 여러 줄을 **트랜잭션**으로 저장합니다. 중간에 실패하면 전부 취소됩니다.
 - 로그인에 성공하면 토큰을 브라우저 localStorage(`msk_token`)에 저장합니다.
+
+## 회원탈퇴 · 찾기 규칙
+
+- 보호자 탈퇴: 회원·반려견 정보, 우리 아이로 분류된 유치원 사진, 그림일기, 특이사항, 소통창, 커뮤니티 글·댓글이 모두 삭제됩니다. R2의 사진 파일도 지웁니다.
+- 선생님 탈퇴: 등록했거나 신청한 보호자가 있으면 막습니다. 없으면 유치원과 딸린 정보가 모두 삭제됩니다.
+- 비밀번호 찾기는 휴대폰 번호·이름·닉네임 확인만 합니다. **문자 인증이 없으므로 실제 서비스에서는 반드시 추가해야 합니다.**
 
 ## 1. 학원 DB에 테이블 만들기
 

@@ -1,11 +1,17 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signup, login, formatPhone } from '../lib/authApi';
+import DogFields, { newDog } from '../components/DogFields';
+import {
+  ChangePasswordModal,
+  EditProfileModal,
+  FindAccountModal,
+  WithdrawModal
+} from '../components/AccountModals';
 
-const BREEDS = ['골든리트리버', '말티즈', '푸들', '비숑 프리제', '시바이누', '포메라니안', '기타'];
 const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs';
 
-export default function Login({ userInfo, onLogin, onLogout, showToast }) {
+export default function Login({ userInfo, onLogin, onLogout, onUserChange, onWithdrawn, showToast }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState('login'); // login | signup
   const [selectedRole, setSelectedRole] = useState('owner');
@@ -15,15 +21,11 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
   const [name, setName] = useState('');
   const [nickname, setNickname] = useState('');
   const [address, setAddress] = useState('');
-  const [dogs, setDogs] = useState([{ name: '', breed: BREEDS[0] }]);
+  const [dogs, setDogs] = useState([newDog()]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  // ---------- 반려견 입력칸 추가/삭제/수정 ----------
-  const addDog = () => setDogs((prev) => [...prev, { name: '', breed: BREEDS[0] }]);
-  const removeDog = (index) => setDogs((prev) => prev.filter((_, i) => i !== index));
-  const updateDog = (index, key, value) =>
-    setDogs((prev) => prev.map((d, i) => (i === index ? { ...d, [key]: value } : d)));
+  const [modal, setModal] = useState(''); // '' | edit | password | withdraw | findId | findPassword
+  const closeModal = () => setModal('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,6 +87,22 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
               ))}
             </div>
           )}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setModal('edit')}
+              className="py-3 rounded-2xl bg-amber-500 text-white text-xs font-extrabold"
+            >
+              회원정보 수정
+            </button>
+            <button
+              type="button"
+              onClick={() => setModal('password')}
+              className="py-3 rounded-2xl bg-amber-100 text-amber-900 text-xs font-extrabold"
+            >
+              비밀번호 변경
+            </button>
+          </div>
           <button
             type="button"
             onClick={onLogout}
@@ -92,7 +110,47 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
           >
             로그아웃
           </button>
+          <div className="text-center">
+            <button
+              type="button"
+              onClick={() => setModal('withdraw')}
+              className="px-3 py-2 text-[14px] text-gray-400 underline"
+            >
+              회원탈퇴
+            </button>
+          </div>
         </div>
+
+        {modal === 'edit' && (
+          <EditProfileModal
+            userInfo={userInfo}
+            onClose={closeModal}
+            onSaved={(data) => {
+              onUserChange(data.user);
+              showToast(data.message);
+              closeModal();
+            }}
+          />
+        )}
+        {modal === 'password' && (
+          <ChangePasswordModal
+            onClose={closeModal}
+            onSaved={(data) => {
+              showToast(data.message);
+              closeModal();
+            }}
+          />
+        )}
+        {modal === 'withdraw' && (
+          <WithdrawModal
+            onClose={closeModal}
+            onDone={(data) => {
+              closeModal();
+              setMode('login');
+              onWithdrawn(data.message);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -182,49 +240,7 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
                 required
               />
 
-              {selectedRole === 'owner' && (
-                <div className="space-y-2">
-                  <div className="text-[14px] font-extrabold text-amber-900">반려견 정보</div>
-                  {dogs.map((dog, index) => (
-                    <div key={index} className="flex gap-2 items-center">
-                      <input
-                        type="text"
-                        value={dog.name}
-                        onChange={(e) => updateDog(index, 'name', e.target.value)}
-                        placeholder={`반려견 이름 ${index + 1}`}
-                        className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-gray-200 text-xs"
-                        required
-                      />
-                      <select
-                        value={dog.breed}
-                        onChange={(e) => updateDog(index, 'breed', e.target.value)}
-                        className="flex-[1.35] min-w-0 px-1.5 py-2.5 rounded-xl border border-gray-200 text-xs bg-white"
-                      >
-                        {BREEDS.map((b) => (
-                          <option key={b} value={b}>{b}</option>
-                        ))}
-                      </select>
-                      {dogs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeDog(index)}
-                          className="px-2 py-2 text-xs text-gray-400"
-                          title="삭제"
-                        >
-                          ✕
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={addDog}
-                    className="w-full py-2 rounded-xl border border-dashed border-amber-300 text-amber-700 text-xs font-bold"
-                  >
-                    + 반려견 추가
-                  </button>
-                </div>
-              )}
+              {selectedRole === 'owner' && <DogFields dogs={dogs} onChange={setDogs} />}
 
               <input
                 type="text"
@@ -247,7 +263,33 @@ export default function Login({ userInfo, onLogin, onLogout, showToast }) {
             {loading ? '처리 중...' : mode === 'login' ? '로그인' : '회원가입'}
           </button>
         </form>
+
+        {mode === 'login' && (
+          <div className="flex justify-center items-center text-[14px] text-gray-500">
+            <button type="button" onClick={() => setModal('findId')} className="px-3 py-1 underline">
+              아이디 찾기
+            </button>
+            <span className="text-gray-300">|</span>
+            <button type="button" onClick={() => setModal('findPassword')} className="px-3 py-1 underline">
+              비밀번호 찾기
+            </button>
+          </div>
+        )}
       </div>
+
+      {(modal === 'findId' || modal === 'findPassword') && (
+        <FindAccountModal
+          initialTab={modal === 'findId' ? 'id' : 'password'}
+          onClose={closeModal}
+          onReset={(data, resetPhone) => {
+            setPhone(resetPhone);
+            setPassword('');
+            setError('');
+            showToast(data.message);
+            closeModal();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
 import { copyObject, createViewUrl, deleteObject, getObjectBytes, getObjectInfo, putObject } from './_lib/r2.js';
 import { AiError, diaryServerConfigured, wakeDiaryServer, writeDiary } from './_lib/ai.js';
+import { errorKey, idOf, pictureFiles } from './_lib/pictureFiles.js';
 import { DrawError, drawConfigured, drawPicture } from './_lib/draw.js';
 
 // 쉬고 있던 일기 서버는 모델을 불러오는 데 시간이 걸려서 넉넉히 (초)
@@ -78,8 +79,6 @@ const findDiary = async (db, dogId, date) => {
 
 // illustration_url 에는 완성될 그림의 R2 경로(diary/output/번호.png)를 저장합니다.
 const outputKey = (id) => `diary/output/${id}.png`;
-const errorKey = (id) => `diary/error/${id}.txt`;
-const idOf = (key) => key.split('/').pop().replace(/\.png$/, '');
 
 // 그림 상태: none(사진 없음) | drawing(그리는 중) | done(완성) | failed(실패)
 async function pictureStatus(key) {
@@ -115,10 +114,7 @@ async function findPhoto(db, dog, photoId) {
 }
 
 async function deletePicture(key) {
-  if (!key) return;
-  const id = idOf(key);
-  const keys = [key, errorKey(id), ...['jpg', 'png', 'webp'].map((ext) => `diary/input/${id}.${ext}`)];
-  await Promise.all(keys.map((k) => deleteObject(k).catch((error) => console.error('R2 delete failed:', error))));
+  await Promise.all(pictureFiles(key).map((k) => deleteObject(k).catch((error) => console.error('R2 delete failed:', error))));
 }
 
 // ---------- GET get ----------

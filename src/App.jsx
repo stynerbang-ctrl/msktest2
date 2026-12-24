@@ -59,6 +59,14 @@ export default function App() {
     showToast('로그아웃되었습니다.');
   };
 
+  // 회원탈퇴가 끝난 뒤: 로그인 정보 지우기
+  const handleWithdrawn = (message) => {
+    logout();
+    setUserInfo(GUEST);
+    setRole('owner');
+    showToast(message);
+  };
+
   const showToast = (msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 2800);
@@ -87,6 +95,8 @@ export default function App() {
               userInfo={userInfo}
               onLogin={handleLogin}
               onLogout={handleLogout}
+              onUserChange={handleLogin}
+              onWithdrawn={handleWithdrawn}
               showToast={showToast}
             />
           }
