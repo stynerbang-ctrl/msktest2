@@ -25,3 +25,73 @@ body {
 .animate-fadeIn {
   animation: fadeIn 0.25s ease-out forwards;
 }
+
+/* ---------- 상단 로고 ---------- */
+.logo__pin { flex: none; width: 30px; height: auto; overflow: visible; }
+.logo__name { display: block; width: auto; height: 23px; color: #3B200C; }
+.is-intro { overflow: hidden; }
+.is-intro .logo__pin, .is-intro .logo__name { visibility: hidden; }
+
+/* ---------- 첫 접속 인트로 (components/Intro.jsx) ----------
+   0.0s 발자국 → 0.8s 큰 발바닥 → 1.15s 핀 → 1.5s 가로형 로고 → 2.3s 상단 로고 자리로 이동 */
+.intro { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.intro__bg { position: absolute; inset: 0; background: #FFFBF2; }
+.intro__skip {
+  position: absolute;
+  z-index: 1;
+  top: calc(8px + env(safe-area-inset-top));
+  right: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #7A6550;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 발자국 */
+.intro__steps { position: absolute; left: 50%; top: 50%; }
+.intro__steps svg {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  max-width: none;
+  margin: -19px 0 0 -19px;
+  fill: #C98A2B;
+  animation: intro-stamp .2s ease-out both, intro-out .3s ease-in forwards;
+}
+
+/* 로고: 글자 폭(104) + 간격(14)의 절반만큼 핀을 옮겨 가운데에서 시작 */
+.intro__logo { position: relative; display: flex; align-items: center; gap: 14px; }
+.intro__pin {
+  flex: none;
+  width: 76px;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 38%;
+  animation: intro-settle .4s cubic-bezier(.5, 0, .2, 1) 1.5s both;
+}
+.intro__pin > * { transform-box: fill-box; transform-origin: center; }
+.intro__pin > path { transform-origin: 50% 38%; animation: intro-grow .4s cubic-bezier(.3, 1.6, .5, 1) 1.15s both; }
+.intro__pin > circle { animation: intro-grow .4s cubic-bezier(.3, 1.5, .5, 1) 1.22s both; }
+.intro__pin > g { animation: intro-paw .35s cubic-bezier(.3, 0, .3, 1) .8s both, intro-fit .3s ease-out 1.15s forwards; }
+
+.intro__name { display: block; width: auto; height: 38px; color: #3B200C; animation: intro-reveal .4s cubic-bezier(.2, .7, .2, 1) 1.7s both; }
+
+@keyframes intro-stamp { from { opacity: 0; transform: scale(1.7); } to { opacity: .85; transform: none; } }
+@keyframes intro-out { to { opacity: 0; } }
+@keyframes intro-paw {
+  0% { opacity: 0; transform: scale(3.4); }
+  55% { opacity: 1; transform: scale(1.25, 1.1); }
+  78% { transform: scale(1.5); }
+  100% { transform: scale(1.4); }
+}
+@keyframes intro-fit { from { transform: scale(1.4); } to { transform: none; } }
+@keyframes intro-grow { from { opacity: 0; transform: scale(0); } 30% { opacity: 1; } }
+@keyframes intro-settle { from { transform: translateX(59px) scale(1.6); } }
+@keyframes intro-reveal { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .intro, .intro * { animation: none !important; }
+  .intro__steps { display: none; }
+}

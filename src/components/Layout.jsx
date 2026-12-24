@@ -1,27 +1,23 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
+import Intro from './Intro';
+import { LogoPin, LogoName } from './Logo';
 
 export default function Layout({ children, role, loggedIn, toastMsg }) {
   const navigate = useNavigate();
 
   return (
     <div className="min-h-screen flex justify-center bg-[#EAE4DC]">
+      <Intro />
       <div className="w-full max-w-[430px] min-h-screen bg-[#FFFBF2] shadow-2xl relative flex flex-col border-x border-amber-200/60">
         {/* 상단 헤더 */}
         <header className="h-[56px] px-4 bg-white/95 backdrop-blur-sm border-b border-amber-100 flex items-center justify-between sticky top-0 z-30">
           <div onClick={() => navigate('/kindergarten')} className="flex items-center gap-2 cursor-pointer">
-            <div className="w-8 h-8 rounded-2xl bg-amber-400 flex items-center justify-center text-lg shadow-2xs">
-              🐾
-            </div>
-            <div>
-              <h1 className="text-sm font-black text-amber-950 tracking-tight leading-none">
-                멍세권
-              </h1>
-              <span className="text-[13px] font-semibold text-amber-600">
-                반려견 유치원 &amp; 육아 커뮤니티
-              </span>
-            </div>
+            <LogoPin className="logo__pin" />
+            <h1>
+              <LogoName className="logo__name" />
+            </h1>
           </div>
 
           {/* 로그인하면 회원 유형만 표시, 로그인 전에는 로그인 버튼 */}
