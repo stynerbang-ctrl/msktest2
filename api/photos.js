@@ -1,6 +1,7 @@
 // /api/photos  유치원 사진 (Cloudflare R2 저장 + AI 분류 대기열)
 //
 // GET  ?action=list&date=YYYY-MM-DD   그 날짜 사진 (선생님: 전부 / 보호자: 분류된 내 반려견 사진만)
+// GET  ?action=gallery&dogId=&after=  보호자용: 내 반려견 사진 전체 (최신순, 30장씩)
 // GET  ?action=dates&month=YYYY-MM    그 달에 사진이 있는 날짜
 // GET  ?action=dogs                   선생님용: 우리 유치원 반려견 목록 (직접 분류할 때)
 // GET  ?action=download&photoId=      사진 저장용 임시 주소 (5분)
@@ -24,6 +25,7 @@ import { classifyPending, learnDog } from './_lib/classify.js';
 export const config = { maxDuration: 300 };
 
 const MAX_FILES = 30; // 한 번에 올릴 수 있는 사진 수
+const GALLERY_SIZE = 30; // 갤러리에서 한 번에 보내는 사진 수
 const MAX_PROFILE_FILES = 10; // 얼굴 등록 사진은 한 번에 10장까지
 const MAX_SIZE = 15 * 1024 * 1024; // 사진 한 장 최대 15MB
 const TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -34,7 +36,7 @@ export default async function handler(req, res) {
 
   const action = String(req.query.action || '');
   const routes = {
-    GET: { list, dates, dogs, download },
+    GET: { list, gallery, dates, dogs, download },
     POST: { prepare, confirm, assign, remove, classify, profilePrepare, profileConfirm, profileReset }
   };
   const fn = routes[req.method]?.[action];
@@ -44,6 +46,8 @@ export default async function handler(req, res) {
     const db = getPool();
     const kindergartenId = await getMyKindergartenId(db, me);
     if (!kindergartenId) {
+      // 아직 승인된 유치원이 없는 보호자의 갤러리는 오류 대신 빈 목록
+      if (action === 'gallery') return res.status(200).json({ items: [], next: null, dogs: [] });
       return res.status(403).json({ message: '등록(승인)된 유치원이 있어야 이용할 수 있습니다.' });
     }
     return await fn(req, res, me, db, kindergartenId);
@@ -161,6 +165,57 @@ async function list(req, res, me, db, kindergartenId) {
     );
   }
   return res.status(200).json({ items: await toPhotoItems(rows) });
+}
+
+// ---------- GET gallery: 보호자용 사진 모아보기 ----------
+// after: 마지막으로 받은 사진의 '날짜_번호'. 그보다 오래된 사진부터 보냅니다.
+async function gallery(req, res, me, db, kindergartenId) {
+  if (me.role !== 'owner') return res.status(403).json({ message: '보호자만 이용할 수 있습니다.' });
+
+  const myDogIds = await getMyDogIds(db, me, kindergartenId);
+  if (myDogIds.length === 0) return res.status(200).json({ items: [], next: null, dogs: [] });
+
+  let dogIds = myDogIds;
+  if (req.query.dogId) {
+    dogIds = myDogIds.filter((id) => id === Number(req.query.dogId));
+    if (dogIds.length === 0) return res.status(403).json({ message: '내 반려견 사진만 볼 수 있습니다.' });
+  }
+
+  const where = ["p.kindergarten_id = ? AND p.classify_status = 'done' AND p.dog_id IN (?)"];
+  const values = [kindergartenId, dogIds];
+  if (req.query.after) {
+    const [date, id] = String(req.query.after).split('_');
+    if (!isDate(date) || !(Number(id) > 0)) return res.status(400).json({ message: '사진 위치를 확인해 주세요.' });
+    where.push('(p.photo_date < ? OR (p.photo_date = ? AND p.id < ?))');
+    values.push(date, date, Number(id));
+  }
+
+  // 다음 사진이 더 있는지 알기 위해 1장 더 읽습니다.
+  const [rows] = await db.query(
+    `${PHOTO_SELECT} WHERE ${where.join(' AND ')} ORDER BY p.photo_date DESC, p.id DESC LIMIT ${GALLERY_SIZE + 1}`,
+    values
+  );
+  const page = rows.slice(0, GALLERY_SIZE);
+  const last = page[page.length - 1];
+
+  const items = await Promise.all(
+    page.map(async (r) => ({ id: r.id, date: r.photo_date, dogName: r.dog_name, url: await createViewUrl(r.image_url) }))
+  );
+  const result = { items, next: rows.length > GALLERY_SIZE ? `${last.photo_date}_${last.id}` : null };
+
+  // 첫 화면에서만: 반려견 이름 버튼과 사진 수
+  if (!req.query.after) {
+    const [counts] = await db.query(
+      `SELECT d.id, d.name, COUNT(p.id) AS cnt
+         FROM dogs d
+         LEFT JOIN dog_photos p ON p.dog_id = d.id AND p.kindergarten_id = ? AND p.classify_status = 'done'
+        WHERE d.id IN (?)
+        GROUP BY d.id, d.name ORDER BY d.id`,
+      [kindergartenId, myDogIds]
+    );
+    result.dogs = counts.map((d) => ({ id: d.id, name: d.name, count: Number(d.cnt) }));
+  }
+  return res.status(200).json(result);
 }
 
 // ---------- GET dates ----------

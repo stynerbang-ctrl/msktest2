@@ -316,7 +316,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
           ) : (
             <div role="status" className="h-48 rounded-2xl border-2 border-dashed border-amber-300 bg-white flex items-center justify-center text-center text-xs text-amber-900 p-4">
               {diary.picture === 'drawing'
-                ? '🖍️ 크레용으로 그림을 그리고 있어요. 완성되면 여기에 나타나요!'
+                ? '크레용으로 그림을 그리고 있어요. 완성되면 여기에 나타나요!'
                 : diary.picture === 'failed'
                   ? isTeacher
                     ? diary.failReason === 'limit'
@@ -333,7 +333,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
             <div className="grid grid-cols-2 gap-2 text-xs font-extrabold">
               {diary.canRedraw && (
                 <button disabled={Boolean(working)} onClick={handleRedraw} className="col-span-2 py-2 rounded-xl bg-sky-100 text-sky-900 disabled:opacity-60">
-                  {working === 'redraw' ? '🖍️ 다시 그리는 중...' : '🖍️ 그림 다시 그리기'}
+                  {working === 'redraw' ? '다시 그리는 중...' : '그림 다시 그리기'}
                 </button>
               )}
               <button disabled={Boolean(working)} onClick={handleRemove} className="py-2 rounded-xl bg-gray-100 text-red-600">

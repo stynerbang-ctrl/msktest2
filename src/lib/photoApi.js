@@ -7,6 +7,9 @@ const post = (action, body) =>
 
 export const fetchPhotos = (date) => request(`${BASE}?action=list&date=${date}`);
 export const fetchPhotoDates = (month) => request(`${BASE}?action=dates&month=${month}`);
+// 보호자: 내 반려견 사진 모아보기 (dogId가 없으면 전체, after 다음 사진부터 30장)
+export const fetchGallery = (dogId, after) =>
+  request(`${BASE}?action=gallery${dogId ? `&dogId=${dogId}` : ''}${after ? `&after=${after}` : ''}`);
 export const fetchKindergartenDogs = () => request(`${BASE}?action=dogs`);
 export const assignPhotoDog = (photoId, dogId) => post('assign', { photoId, dogId });
 export const deletePhoto = (photoId) => post('remove', { photoId });

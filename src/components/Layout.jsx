@@ -97,7 +97,7 @@ export default function Layout({ children, role, loggedIn, onLogout, toastMsg })
           </div>
         )}
 
-        {/* 하단 4개 메인 메뉴: 내 유치원 / 내 주변 / 커뮤니티 / 로그인 */}
+        {/* 하단 4개 메인 메뉴: 내 유치원 / 내 주변 / 커뮤니티 / 로그인(로그인 후에는 내 정보) */}
         <nav className="fixed bottom-0 w-full max-w-[430px] bg-white/95 backdrop-blur-md border-t border-amber-100 px-2 py-2 grid grid-cols-4 z-30">
           <NavLink
             to="/kindergarten"
@@ -144,7 +144,7 @@ export default function Layout({ children, role, loggedIn, onLogout, toastMsg })
             }
           >
             <Icon name="user" className="w-5 h-5" />
-            <span className="text-[14px]">로그인</span>
+            <span className="text-[14px]">{loggedIn ? '내 정보' : '로그인'}</span>
           </NavLink>
         </nav>
       </div>

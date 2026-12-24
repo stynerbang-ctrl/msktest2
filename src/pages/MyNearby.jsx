@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Icon from '../components/Icon';
 import { loadNaverMaps, getCurrentPosition, reverseGeocode, normalizePlaceCoordinates, distanceInMeters, formatDistance, cleanTitle } from '../lib/naverPlaces';
 import { findScore, scoresInArea } from '../data/kindergartenScores';
 
@@ -257,7 +258,10 @@ export default function MyNearby({ userAddress, showToast }) {
     <div className="pb-24 bg-[#F8FAF8] min-h-screen">
       <div className="px-4 py-3 bg-[#03C75A]/10 border-b border-[#03C75A]/20 flex items-center justify-between gap-2 text-xs">
         <div className="min-w-0">
-          <div className="font-extrabold text-gray-800 truncate">📍 {areaName}</div>
+          <div className="font-extrabold text-gray-800 flex items-center gap-1">
+            <Icon name="mapPin" className="w-4 h-4 shrink-0 text-[#03C75A]" />
+            <span className="truncate">{areaName}</span>
+          </div>
           <div className="text-[13px] text-gray-500 mt-0.5">현재 위치 기준 주변 반려견 시설</div>
         </div>
         <button onClick={moveToCurrentLocation} className="shrink-0 px-3 py-2 rounded-full bg-white text-[#03C75A] font-extrabold shadow-sm">내 위치</button>

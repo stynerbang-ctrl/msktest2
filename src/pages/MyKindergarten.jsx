@@ -497,10 +497,10 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
 
   const statusBadge = (ph) => {
     if (ph.status === 'done') return { text: ph.dogName, cls: 'bg-amber-500 text-white' };
-    if (ph.status === 'pending') return { text: '⏳ 분류 대기', cls: 'bg-gray-800/80 text-white' };
-    if (ph.status === 'failed') return { text: '⚠️ 분류 오류', cls: 'bg-red-500 text-white' };
-    if (ph.suggestedDogName) return { text: `❓ ${ph.suggestedDogName}?`, cls: 'bg-white/90 text-orange-700' };
-    return { text: '❓ 미분류', cls: 'bg-white/90 text-gray-700' };
+    if (ph.status === 'pending') return { text: '분류 대기', cls: 'bg-gray-800/80 text-white' };
+    if (ph.status === 'failed') return { text: '분류 오류', cls: 'bg-red-500 text-white' };
+    if (ph.suggestedDogName) return { text: `${ph.suggestedDogName}?`, cls: 'bg-white/90 text-orange-700' };
+    return { text: '미분류', cls: 'bg-white/90 text-gray-700' };
   };
 
   // ---------- 특이사항 · 소통창 ----------
@@ -916,7 +916,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                       }`}
                     >
                       {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}
-                      {role === 'teacher' && d.pending > 0 ? ' ⏳' : ''}
+                      {role === 'teacher' && d.pending > 0 ? ' 대기' : ''}
                     </button>
                   ))}
                 </div>

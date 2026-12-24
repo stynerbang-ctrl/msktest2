@@ -15,6 +15,12 @@ export default function Icon({ name, className = 'w-5 h-5' }) {
         <line x1="3" y1="10" x2="21" y2="10"></line>
       </svg>
     ),
+    arrowUp: (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="12" y1="19" x2="12" y2="5"></line>
+        <polyline points="6 11 12 5 18 11"></polyline>
+      </svg>
+    ),
     chevronDown: (
       <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
         <polyline points="6 9 12 15 18 9"></polyline>

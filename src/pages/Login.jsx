@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signup, login, formatPhone } from '../lib/authApi';
+import PhotoGallery from '../components/PhotoGallery';
 import DogFields, { newDog } from '../components/DogFields';
 import {
   ChangePasswordModal,
@@ -113,6 +114,9 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
             </button>
           </div>
         </div>
+
+        {/* 보호자: 유치원에서 올려 준 우리 아이 사진 모아보기 */}
+        {userInfo.role === 'owner' && <PhotoGallery showToast={showToast} />}
 
         {modal === 'edit' && (
           <EditProfileModal
