@@ -22,7 +22,15 @@ export function getPool() {
       charset: 'utf8mb4',
       waitForConnections: true,
       connectionLimit: 3, // 서버리스 함수는 여러 개가 동시에 뜰 수 있어서 작게 둡니다.
-      connectTimeout: 10000
+      connectTimeout: 10000,
+      timezone: 'Z' // 아래에서 맞춘 UTC 시간으로 읽기
+    });
+    // DB 서버의 시간대 설정과 상관없이 시간을 UTC로 주고받습니다.
+    // 화면에서는 브라우저가 한국 시간으로 바꿔 보여 줍니다. (이 줄이 없으면 9시간 늦게 표시됨)
+    pool.on('connection', (connection) => {
+      connection.query("SET time_zone = '+00:00'", (error) => {
+        if (error) console.error('DB time zone error:', error);
+      });
     });
   }
   return pool;
