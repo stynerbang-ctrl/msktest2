@@ -117,7 +117,7 @@ export function EditProfileModal({ userInfo, onClose, onSaved }) {
         {[
           ['이름', name, setName, 50],
           ['닉네임', nickname, setNickname, 50],
-          ['주소 (내 주변 지도 기준)', address, setAddress, 255]
+          ['사는 지역 (시·군·구까지)', address, setAddress, 255]
         ].map(([label, value, setValue, max]) => (
           <label key={label} className={labelClass}>
             <span>{label}</span>

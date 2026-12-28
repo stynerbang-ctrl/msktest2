@@ -230,6 +230,9 @@ async function join(req, res, me, db) {
   if (!Number.isInteger(kindergartenId) || kindergartenId <= 0) {
     return res.status(400).json({ message: '유치원을 선택해 주세요.' });
   }
+  if (body.agreeShare !== true) {
+    return res.status(400).json({ message: '선생님에게 정보를 보여주는 데 동의해야 신청할 수 있습니다.' });
+  }
   if (dogIds.length === 0) {
     return res.status(400).json({ message: '유치원에 보낼 반려견을 한 마리 이상 선택해 주세요.' });
   }

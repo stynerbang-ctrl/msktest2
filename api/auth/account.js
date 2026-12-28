@@ -106,7 +106,7 @@ async function update(res, db, body, me) {
   const address = text(body.address);
   if (!name || name.length > 50) throw new UserError(400, '이름을 입력해 주세요.');
   if (!nickname || nickname.length > 50) throw new UserError(400, '닉네임을 입력해 주세요.');
-  if (!address || address.length > 255) throw new UserError(400, '주소를 입력해 주세요.');
+  if (!address || address.length > 255) throw new UserError(400, '사는 지역을 입력해 주세요.');
 
   const dogs = (Array.isArray(body.dogs) ? body.dogs : []).map((d) => ({
     id: d?.id ? Number(d.id) : null,

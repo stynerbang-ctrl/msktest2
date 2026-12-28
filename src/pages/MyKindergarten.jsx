@@ -64,6 +64,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [registeredLoading, setRegisteredLoading] = useState(false);
   const [pickedKg, setPickedKg] = useState(null);
   const [pickedDogIds, setPickedDogIds] = useState([]);
+  const [agreeShare, setAgreeShare] = useState(false); // 보호자: 선생님에게 정보 제공 동의
 
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
@@ -191,6 +192,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const openSearchModal = () => {
     setSearchText('');
     setPickedKg(null);
+    setAgreeShare(false);
     setPickedDogIds((userInfo.dogs || []).map((d) => d.id)); // 기본: 모든 반려견 선택
     setIsSearchModalOpen(true);
   };
@@ -221,7 +223,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
     }
     setBusy(true);
     try {
-      const data = await joinKindergarten(pickedKg.id, pickedDogIds);
+      const data = await joinKindergarten(pickedKg.id, pickedDogIds, agreeShare);
       setIsSearchModalOpen(false);
       showToast(`${data.message}`);
       await loadMine();
@@ -1258,7 +1260,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   {!registeredLoading && registeredKgs.map((k) => (
                     <button
                       key={k.id}
-                      onClick={() => setPickedKg(k)}
+                      onClick={() => { setPickedKg(k); setAgreeShare(false); }}
                       className="w-full text-left p-3 rounded-2xl border border-amber-100 hover:bg-amber-50"
                     >
                       <div className="text-xs font-extrabold text-gray-900">{k.name}</div>
@@ -1303,6 +1305,24 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     </label>
                   ))}
                 </div>
+                <div className="rounded-2xl border border-amber-200 p-3 space-y-2 text-[14px]">
+                  <label className="flex items-center gap-2.5 font-extrabold text-gray-900">
+                    <input
+                      type="checkbox"
+                      checked={agreeShare}
+                      onChange={(e) => setAgreeShare(e.target.checked)}
+                      className="w-5 h-5 shrink-0 accent-amber-500"
+                    />
+                    선생님에게 내 정보를 보여주는 데 동의합니다
+                  </label>
+                  <ul className="list-disc pl-5 leading-relaxed text-gray-600">
+                    <li>받는 사람: {pickedKg.name} 선생님</li>
+                    <li>정보: 이름, 닉네임, 휴대폰 번호, 반려견 이름과 견종</li>
+                    <li>쓰는 곳: 등록 확인과 연락</li>
+                    <li>기간: 신청 취소나 회원탈퇴 때까지</li>
+                  </ul>
+                  <p className="text-[13px] text-gray-500">동의하지 않아도 되지만, 유치원 등록은 할 수 없어요.</p>
+                </div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => setPickedKg(null)}
@@ -1312,7 +1332,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                   </button>
                   <button
                     onClick={handleJoin}
-                    disabled={busy}
+                    disabled={busy || !agreeShare}
                     className="py-2.5 rounded-xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-60"
                   >
                     {busy ? '신청 중...' : '등록 신청'}

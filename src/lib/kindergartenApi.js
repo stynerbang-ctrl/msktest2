@@ -21,10 +21,10 @@ export const registerKindergarten = (k) =>
   });
 
 // 보호자: 등록 신청
-export const joinKindergarten = (kindergartenId, dogIds) =>
+export const joinKindergarten = (kindergartenId, dogIds, agreeShare) =>
   request(`${BASE}?action=join`, {
     method: 'POST',
-    body: JSON.stringify({ kindergartenId, dogIds })
+    body: JSON.stringify({ kindergartenId, dogIds, agreeShare })
   });
 
 // 보호자: 대기 중인 신청 취소

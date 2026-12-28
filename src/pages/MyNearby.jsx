@@ -429,7 +429,7 @@ export default function MyNearby({ userAddress, showToast }) {
       </div>
 
       <div className="relative h-[340px] bg-[#E9F2E6] border-b border-gray-200">
-        <div ref={mapElement} className="w-full h-full" />
+        <div ref={mapElement} className="w-full h-full isolate" /> {/* isolate: 마커가 창 위로 올라오지 않게 */}
         {!naverReady && !error && <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-600">네이버 지도를 불러오는 중...</div>}
         {mapMoved && (
           <button onClick={searchMapCenter} disabled={loading} className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-full bg-white text-[#03C75A] font-extrabold text-xs shadow-lg border border-[#03C75A]/30 disabled:opacity-60">

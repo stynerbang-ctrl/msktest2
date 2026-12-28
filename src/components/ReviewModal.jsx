@@ -144,6 +144,9 @@ export default function ReviewModal({ kindergarten, onClose, onChanged, showToas
                   <textarea value={content} onChange={(e) => setContent(e.target.value.slice(0, MAX_LENGTH))} rows={5} placeholder="유치원을 이용한 경험을 적어 주세요. (5자 이상)" className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-normal text-gray-900" />
                   <span className="block text-right text-[13px] font-normal text-gray-400">{[...content].length}/{MAX_LENGTH}</span>
                 </label>
+                <p className="bg-gray-50 rounded-xl p-3 text-[13px] leading-relaxed text-gray-600">
+                  후기는 <strong>닉네임과 함께 모두에게 공개</strong>되고, 별점은 추천순에 반영돼요. 언제든지 고치거나 지울 수 있어요. 이름이나 전화번호 같은 개인정보는 적지 마세요.
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => setEditing(false)} className="py-2.5 rounded-xl bg-gray-100 text-xs font-extrabold text-gray-600">취소</button>
                   <button type="submit" disabled={busy} className="py-2.5 rounded-xl bg-amber-500 text-xs font-extrabold text-white disabled:opacity-50">{busy ? '저장 중' : data.myReview ? '수정하기' : '등록하기'}</button>

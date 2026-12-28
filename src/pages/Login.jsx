@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signup, login, formatPhone } from '../lib/authApi';
 import PhotoGallery from '../components/PhotoGallery';
+import PolicyModal, { PolicyLinks } from '../components/PolicyModal';
 import DogFields, { newDog } from '../components/DogFields';
 import {
   ChangePasswordModal,
@@ -23,6 +24,9 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
   const [nickname, setNickname] = useState('');
   const [address, setAddress] = useState('');
   const [dogs, setDogs] = useState([newDog()]);
+  const [agreeTerms, setAgreeTerms] = useState(false); // 이용약관 동의
+  const [over14, setOver14] = useState(false); // 만 14세 이상 확인
+  const [policy, setPolicy] = useState(''); // '' | terms | privacy (자세히 보기)
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [modal, setModal] = useState(''); // '' | edit | password | withdraw | findId | findPassword
@@ -48,7 +52,9 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
           name,
           nickname,
           address,
-          dogs: selectedRole === 'owner' ? dogs : []
+          dogs: selectedRole === 'owner' ? dogs : [],
+          agreeTerms,
+          over14
         });
         showToast('회원가입이 완료되었습니다!');
       } else {
@@ -78,7 +84,7 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
             <div>이름: {userInfo.name}</div>
             <div>닉네임: {userInfo.nickname}</div>
             <div>아이디: {formatPhone(userInfo.phone)}</div>
-            <div>주소: {userInfo.address}</div>
+            <div>사는 지역: {userInfo.address}</div>
           </div>
           {userInfo.role === 'owner' && userInfo.dogs?.length > 0 && (
             <div className="bg-amber-50 rounded-2xl p-3 text-xs space-y-1">
@@ -117,6 +123,7 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
 
         {/* 보호자: 유치원에서 올려 준 우리 아이 사진 모아보기 */}
         {userInfo.role === 'owner' && <PhotoGallery showToast={showToast} />}
+        <PolicyLinks />
 
         {modal === 'edit' && (
           <EditProfileModal
@@ -239,14 +246,51 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
 
               {selectedRole === 'owner' && <DogFields dogs={dogs} onChange={setDogs} />}
 
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="주소 (내 주변 지도 기준)"
-                className={inputClass}
-                required
-              />
+              <div className="space-y-1">
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="사는 지역 (예: 전남 순천시)"
+                  className={inputClass}
+                  required
+                />
+                <p className="px-1 text-[13px] text-gray-500">시·군·구까지만 적어 주세요.</p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200 divide-y divide-amber-100 text-[14px]">
+                {[
+                  { label: '이용약관에 동의합니다', checked: agreeTerms, onChange: setAgreeTerms, detail: 'terms' },
+                  { label: '만 14세 이상입니다', checked: over14, onChange: setOver14 }
+                ].map((item) => (
+                  <div key={item.label} className="flex items-center justify-between gap-2 pr-3">
+                    <label className="flex flex-1 items-center gap-2.5 px-3 py-3 font-bold text-gray-800">
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={(e) => item.onChange(e.target.checked)}
+                        className="w-5 h-5 shrink-0 accent-amber-500"
+                      />
+                      {item.label}
+                    </label>
+                    {item.detail && (
+                      <button type="button" onClick={() => setPolicy(item.detail)} className="shrink-0 py-2 text-gray-500 underline">
+                        자세히 보기
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <div className="flex items-start justify-between gap-2 p-3 bg-amber-50 rounded-b-2xl">
+                  <p className="leading-relaxed text-amber-950">
+                    <strong>개인정보 안내</strong>
+                    <br />
+                    가입에 꼭 필요한 정보만 받고, 탈퇴하면 바로 삭제해요.
+                  </p>
+                  <button type="button" onClick={() => setPolicy('privacy')} className="shrink-0 text-gray-500 underline">
+                    자세히 보기
+                  </button>
+                </div>
+              </div>
             </>
           )}
 
@@ -254,7 +298,7 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || (mode === 'signup' && !(agreeTerms && over14))}
             className="w-full py-3 rounded-2xl bg-amber-500 text-white text-xs font-extrabold disabled:opacity-60"
           >
             {loading ? '처리 중...' : mode === 'login' ? '로그인' : '회원가입'}
@@ -273,6 +317,9 @@ export default function Login({ userInfo, onLogin, onUserChange, onWithdrawn, sh
           </div>
         )}
       </div>
+
+      {mode === 'login' && <PolicyLinks />}
+      {policy && <PolicyModal type={policy} onClose={() => setPolicy('')} />}
 
       {(modal === 'findId' || modal === 'findPassword') && (
         <FindAccountModal

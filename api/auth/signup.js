@@ -23,6 +23,9 @@ export default async function handler(req, res) {
   if (role !== 'owner' && role !== 'teacher') {
     return res.status(400).json({ message: '회원 유형을 선택해 주세요.' });
   }
+  if (body.agreeTerms !== true || body.over14 !== true) {
+    return res.status(400).json({ message: '이용약관 동의와 만 14세 이상 확인이 필요합니다.' });
+  }
   if (!isValidPhone(phone)) {
     return res.status(400).json({ message: '휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)' });
   }
@@ -36,7 +39,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ message: '닉네임을 입력해 주세요.' });
   }
   if (!address || address.length > 255) {
-    return res.status(400).json({ message: '주소를 입력해 주세요.' });
+    return res.status(400).json({ message: '사는 지역을 입력해 주세요.' });
   }
 
   // 보호자는 반려견을 1마리 이상 등록해야 합니다.
