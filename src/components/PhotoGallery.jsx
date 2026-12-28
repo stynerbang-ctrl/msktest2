@@ -2,6 +2,7 @@
 // 유치원에서 올려 준 내 반려견 사진을 최신순으로 30장씩 이어서 보여 줍니다.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
+import ScrollTopButton from './ScrollTopButton';
 import { downloadPhoto, fetchGallery } from '../lib/photoApi';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -22,7 +23,6 @@ export default function PhotoGallery({ showToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [openIndex, setOpenIndex] = useState(null); // 크게 보는 사진 번호
-  const [showTop, setShowTop] = useState(false);
 
   const endRef = useRef(null);
   const requestId = useRef(0); // 이름 버튼을 빨리 바꿔도 마지막 요청만 화면에 반영
@@ -71,13 +71,6 @@ export default function PhotoGallery({ showToast }) {
     observer.observe(endRef.current);
     return () => observer.disconnect();
   }, [next, loadMore]);
-
-  // 화면 한 개 정도 내리면 '맨 위로' 버튼 표시
-  useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > window.innerHeight * 0.9);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   const move = (index) => {
     if (index < 0 || index >= items.length) return;
@@ -164,19 +157,7 @@ export default function PhotoGallery({ showToast }) {
       )}
       <div ref={endRef} className="h-px" />
 
-      {/* 맨 위로 버튼 */}
-      {showTop && openIndex === null && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 w-full max-w-[430px] px-4 flex justify-end pointer-events-none z-20">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            aria-label="맨 위로"
-            className="pointer-events-auto w-12 h-12 rounded-full bg-amber-900 text-amber-100 shadow-lg flex items-center justify-center"
-          >
-            <Icon name="arrowUp" className="w-6 h-6" />
-          </button>
-        </div>
-      )}
+      {openIndex === null && <ScrollTopButton />}
 
       {openIndex !== null && items[openIndex] && (
         <PhotoViewer

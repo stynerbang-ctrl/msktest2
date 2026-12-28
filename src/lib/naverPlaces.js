@@ -98,6 +98,50 @@ export function cleanTitle(title = '') {
   return title.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 }
 
+// 주소에서 검색한 지역 이름을 찾아 거기까지만 잘라 줍니다.
+// 예) '전남광주통합특별시 순천시 조례동 1657' 에서 '순천' → '전남광주통합특별시 순천시'
+const REGION_ENDINGS = ['', '시', '군', '구', '읍', '면', '동', '리', '특별시', '광역시', '특별자치시'];
+// '전라남도'와 '전남'처럼 다르게 쓰는 도 이름을 같게 맞춥니다.
+const shortName = (text) => text.replace(/^(전라|경상|충청)([남북])도$/, (all, head, side) => head[0] + side);
+function findRegionName(address, words) {
+  const parts = address.split(' ');
+  const last = words[words.length - 1];
+  const index = parts.findIndex((part) => REGION_ENDINGS.some((ending) => part === last + ending));
+  if (index < 0) return '';
+  const region = parts.slice(0, index + 1);
+  return words.slice(0, -1).every((word) => region.some((part) => shortName(part).includes(shortName(word)))) ? region.join(' ') : '';
+}
+
+// 내 주변 검색창용: 지역 · 동네 · 장소 이름 → 이동할 곳 후보 [{ name, address, lat, lng, isRegion }]
+// nearCity: 지금 보고 있는 도시. 같은 이름의 동네가 여러 도시에 있을 때 가까운 동네도 후보에 넣습니다.
+export async function findLocations(keyword, nearCity = '') {
+  const words = keyword.trim().split(/\s+/);
+  const queries = [words.join(' ')];
+  if (nearCity && words.length === 1 && /[동읍면리]$/.test(words[0])) queries.unshift(`${nearCity} ${words[0]}`);
+
+  const results = await Promise.all(queries.map(async (query) => {
+    const response = await fetch(`/api/local?query=${encodeURIComponent(query)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || '지역 검색에 실패했습니다.');
+    return data.items || [];
+  }));
+
+  const found = results.flat().flatMap((item) => {
+    const coordinates = normalizePlaceCoordinates(item.mapx, item.mapy);
+    if (!coordinates) return [];
+    const region = findRegionName(item.address || '', words);
+    const title = cleanTitle(item.title);
+    return [{ name: region || title, address: region ? '' : item.roadAddress || item.address || '', isRegion: Boolean(region), ...coordinates }];
+  });
+
+  // 지역 이름과 맞는 결과 → 이름에 검색어가 들어간 장소 → 나머지 순서로, 앞에서 찾으면 그것만 사용
+  const squash = (text) => text.replace(/\s/g, '');
+  const regions = found.filter((one) => one.isRegion);
+  const named = found.filter((one) => squash(one.name).includes(squash(keyword)));
+  const best = regions.length ? regions : named.length ? named : found;
+  return best.filter((one, i) => best.findIndex((other) => other.name === one.name && other.address === one.address) === i).slice(0, 5);
+}
+
 // 유치원 등록 모달용: 현재 위치 → 지역명 → "지역 + 애견 유치원" 검색 → 거리순 정렬
 // (내 주변 화면의 '강아지 유치원' 카테고리와 같은 검색어를 사용합니다)
 export async function fetchNearbyKindergartens(fallbackAddress = '') {
