@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon';
 import { loadNaverMaps, getCurrentPosition, reverseGeocode, normalizePlaceCoordinates, distanceInMeters, formatDistance, cleanTitle } from '../lib/naverPlaces';
-import { findScore, scoresInArea } from '../data/kindergartenScores';
+import { findScore, recommendScore, scoresInArea } from '../data/kindergartenScores';
 import { fetchReviewSummary, findRegisteredKindergarten } from '../lib/kindergartenApi';
 import ReviewModal, { Stars } from '../components/ReviewModal';
 
@@ -23,10 +23,9 @@ function findCategories(place, foundIds) {
   );
 }
 
-// 추천순: 점수 높은 순 → 분석할 후기가 부족한 곳 → 점수 없는 곳 (같으면 가까운 순)
+// 추천순: 합산 점수 높은 순 → 점수 없는 곳 (같으면 가까운 순)
 function compareRecommend(a, b) {
-  const value = (place) => (place.rating ? (place.rating.enough ? place.rating.score : 0) : -1);
-  return value(b) - value(a) || a.distance - b.distance;
+  return (b.recommend ?? -1) - (a.recommend ?? -1) || a.distance - b.distance;
 }
 
 export default function MyNearby({ userAddress, showToast }) {
@@ -118,13 +117,13 @@ export default function MyNearby({ userAddress, showToast }) {
       scoresInArea(searchArea).forEach((one) => {
         const saved = collected.find((place) => place.rating === one);
         if (saved) {
-          if (!saved.foundIds.includes('kindergarten')) saved.foundIds.push('kindergarten');
+          if (!saved.foundIds.includes(one.kind)) saved.foundIds.push(one.kind);
           return;
         }
         collected.push({
           id: `${one.name}-${one.address}`,
           title: one.name,
-          foundIds: ['kindergarten'],
+          foundIds: [one.kind],
           naverCategory: one.category,
           address: one.address,
           link: one.link,
@@ -207,11 +206,14 @@ export default function MyNearby({ userAddress, showToast }) {
 
   // 선택한 업종 중 하나라도 해당하는 업체만 표시 (목록과 지도 번호가 같은 순서를 씁니다)
   const visiblePlaces = useMemo(() => {
-    const filtered = places.filter(
-      (place) => selectedIds.length === 0 || place.categoryIds.some((id) => selectedIds.includes(id))
-    );
+    const filtered = places
+      .filter((place) => selectedIds.length === 0 || place.categoryIds.some((id) => selectedIds.includes(id)))
+      .map((place) => {
+        const member = findRegisteredKindergarten(place, registered); // 멍세권 등록 유치원이면 보호자 별점
+        return { ...place, member, recommend: recommendScore(place.rating, member?.count, member?.average) };
+      });
     return filtered.sort((a, b) => sortBy === 'recommend' ? compareRecommend(a, b) : a.distance - b.distance);
-  }, [places, selectedIds, sortBy]);
+  }, [places, selectedIds, sortBy, registered]);
 
   useEffect(() => {
     if (!naverReady || !mapObject.current || !window.naver?.maps) return;
@@ -305,7 +307,7 @@ export default function MyNearby({ userAddress, showToast }) {
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-sm font-extrabold text-gray-900">주변 시설 <span className="text-[#03C75A]">{visiblePlaces.length}</span>곳</div>
-            <div className="text-[13px] text-gray-500 mt-1">{sortBy === 'recommend' ? 'AI 분석 점수가 높은 순서' : '현재 위치와 시설 좌표 사이의 직선거리'}</div>
+            <div className="text-[13px] text-gray-500 mt-1">{sortBy === 'recommend' ? '온라인 후기 AI 점수와 보호자 별점을 합친 순서' : '현재 위치와 시설 좌표 사이의 직선거리'}</div>
           </div>
           <div className="flex bg-gray-100 p-1 rounded-xl text-[14px] font-extrabold shrink-0">
             <button onClick={() => setSortBy('distance')} className={`px-3 py-2 rounded-lg ${sortBy === 'distance' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>거리순</button>
@@ -317,8 +319,8 @@ export default function MyNearby({ userAddress, showToast }) {
         {!loading && error && <div className="bg-white rounded-2xl p-4 border border-amber-200 text-sm text-gray-600">{error}<button onClick={() => currentPosition && searchPlaces(currentPosition, window.naver)} className="block mt-3 text-[#03C75A] font-extrabold">다시 검색하기</button></div>}
         {!loading && !error && visiblePlaces.length === 0 && <div className="bg-white rounded-2xl p-5 text-center text-sm text-gray-500">검색된 시설이 없습니다.</div>}
 
-        {!loading && !error && sortBy === 'recommend' && visiblePlaces.length > 0 && !visiblePlaces.some((place) => place.rating) && (
-          <div className="bg-amber-50 rounded-2xl p-3 text-[14px] text-amber-900">AI 분석 점수는 순천 · 여수 · 광양의 강아지 유치원에만 있어요. 점수가 없는 곳은 가까운 순서로 보여 드려요.</div>
+        {!loading && !error && sortBy === 'recommend' && visiblePlaces.length > 0 && !visiblePlaces.some((place) => place.recommend !== null) && (
+          <div className="bg-amber-50 rounded-2xl p-3 text-[14px] text-amber-900">이 지역에는 아직 평가가 모인 곳이 없어서 가까운 순서로 보여 드려요.</div>
         )}
 
         {!loading && visiblePlaces.map((place, index) => (
@@ -336,17 +338,17 @@ export default function MyNearby({ userAddress, showToast }) {
                   {place.rating.enough ? (
                     <>
                       <span className="font-extrabold text-amber-600">★ {place.rating.score.toFixed(1)}</span>
-                      <span className="text-gray-500"> AI 분석 점수 · 후기 문장 {place.rating.sentences.toLocaleString()}개</span>
+                      <span className="text-gray-500"> 온라인 후기 {place.rating.posts}건 AI 분석</span>
                     </>
                   ) : (
-                    <span className="text-gray-500">분석할 후기가 부족해요</span>
+                    <span className="text-gray-500">온라인 후기가 부족해 AI 점수가 없어요</span>
                   )}
                 </div>
               )}
               <div className="text-[14px] text-gray-500">{place.address || '주소 정보 없음'}</div>
             </button>
             {(() => {
-              const mine = findRegisteredKindergarten(place, registered);
+              const mine = place.member;
               if (!mine) return null;
               return (
                 <div className="px-4 pb-3 flex items-center justify-between gap-2">
@@ -373,8 +375,8 @@ export default function MyNearby({ userAddress, showToast }) {
             )}
           </div>
         ))}
-        {registered.length > 0 && (<p className="text-[13px] leading-relaxed text-gray-400">멍세권 후기 별점은 이 유치원에 가입이 승인된 보호자가 직접 남긴 평가이며, AI 분석 점수와는 별개입니다.</p>)}
-        <p className="text-[13px] leading-relaxed text-gray-400">AI 분석 점수는 온라인 후기를 AI가 분석해 5점 만점으로 계산한 참고용 점수이며, 이용자가 직접 매긴 별점이 아닙니다.</p>
+        {registered.length > 0 && (<p className="text-[13px] leading-relaxed text-gray-400">멍세권 후기 별점은 이 유치원에 가입이 승인된 보호자가 직접 남긴 평가이며, AI 점수와 따로 표시합니다. 추천순에서는 두 가지를 합쳐 계산합니다.</p>)}
+        <p className="text-[13px] leading-relaxed text-gray-400">AI 점수는 광고와 업체가 쓴 글을 뺀 온라인 후기를 AI가 분석해 5점 만점으로 계산한 참고용 점수이며, 이용자가 직접 매긴 별점이 아닙니다.</p>
         <p className="text-[13px] leading-relaxed text-gray-400">검색 결과는 네이버 지역 검색 API에 등록된 업체 기준이며, 모든 주변 시설이 표시되는 것은 아닙니다. 거리는 직선거리로 실제 이동 거리와 다를 수 있습니다.</p>
       </div>
       {reviewTarget && <ReviewModal kindergarten={reviewTarget} onClose={() => setReviewTarget(null)} onChanged={loadRegistered} showToast={showToast} />}
