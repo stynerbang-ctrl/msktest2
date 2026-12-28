@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Icon from '../components/Icon';
 import { loadNaverMaps, getCurrentPosition, reverseGeocode, normalizePlaceCoordinates, distanceInMeters, formatDistance, cleanTitle } from '../lib/naverPlaces';
 import { findScore, scoresInArea } from '../data/kindergartenScores';
+import { fetchReviewSummary, findRegisteredKindergarten } from '../lib/kindergartenApi';
+import ReviewModal, { Stars } from '../components/ReviewModal';
 
 const CATEGORIES = [
   { id: 'all', label: '전체', query: '' },
@@ -46,6 +48,16 @@ export default function MyNearby({ userAddress, showToast }) {
   const [mapMoved, setMapMoved] = useState(false);
   const [error, setError] = useState('');
   const [selectedPlace, setSelectedPlace] = useState(null);
+  const [registered, setRegistered] = useState([]); // 멍세권에 등록된 유치원 + 후기 평균
+  const [reviewTarget, setReviewTarget] = useState(null);
+
+  // 후기 평균은 실패해도 지도 · 목록은 그대로 쓸 수 있게 조용히 처리
+  const loadRegistered = useCallback(() => {
+    fetchReviewSummary().then((data) => setRegistered(data.items || [])).catch(() => setRegistered([]));
+  }, []);
+  useEffect(() => {
+    loadRegistered();
+  }, [loadRegistered]);
 
   const searchPlaces = useCallback(async (center, naver) => {
     setLoading(true);
@@ -333,6 +345,26 @@ export default function MyNearby({ userAddress, showToast }) {
               )}
               <div className="text-[14px] text-gray-500">{place.address || '주소 정보 없음'}</div>
             </button>
+            {(() => {
+              const mine = findRegisteredKindergarten(place, registered);
+              if (!mine) return null;
+              return (
+                <div className="px-4 pb-3 flex items-center justify-between gap-2">
+                  <div className="text-[14px] min-w-0">
+                    {mine.count > 0 ? (
+                      <>
+                        <Stars value={mine.average} />
+                        <span className="font-extrabold text-amber-600"> {mine.average.toFixed(1)}</span>
+                        <span className="text-gray-500"> 멍세권 후기 {mine.count}개</span>
+                      </>
+                    ) : (
+                      <span className="text-gray-500">멍세권 등록 유치원 · 아직 후기가 없어요</span>
+                    )}
+                  </div>
+                  <button type="button" onClick={() => setReviewTarget(mine)} className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-100 text-[13px] font-extrabold text-amber-800">후기 보기</button>
+                </div>
+              );
+            })()}
             {/* 업체가 네이버에 등록한 홈페이지·블로그·SNS 주소가 있을 때만 표시 */}
             {/^https?:\/\//i.test(place.link || '') && (
               <a href={place.link} target="_blank" rel="noopener noreferrer" className="inline-block px-4 pb-4 text-[14px] font-bold text-blue-600 underline">
@@ -341,9 +373,11 @@ export default function MyNearby({ userAddress, showToast }) {
             )}
           </div>
         ))}
+        {registered.length > 0 && (<p className="text-[13px] leading-relaxed text-gray-400">멍세권 후기 별점은 이 유치원에 가입이 승인된 보호자가 직접 남긴 평가이며, AI 분석 점수와는 별개입니다.</p>)}
         <p className="text-[13px] leading-relaxed text-gray-400">AI 분석 점수는 온라인 후기를 AI가 분석해 5점 만점으로 계산한 참고용 점수이며, 이용자가 직접 매긴 별점이 아닙니다.</p>
         <p className="text-[13px] leading-relaxed text-gray-400">검색 결과는 네이버 지역 검색 API에 등록된 업체 기준이며, 모든 주변 시설이 표시되는 것은 아닙니다. 거리는 직선거리로 실제 이동 거리와 다를 수 있습니다.</p>
       </div>
+      {reviewTarget && <ReviewModal kindergarten={reviewTarget} onClose={() => setReviewTarget(null)} onChanged={loadRegistered} showToast={showToast} />}
     </div>
   );
 }

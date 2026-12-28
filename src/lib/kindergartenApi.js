@@ -36,3 +36,39 @@ export const reviewMember = (memberId, decision) =>
     method: 'POST',
     body: JSON.stringify({ memberId, decision })
   });
+
+// ---------- 이용 후기 ----------
+// 등록된 유치원별 후기 수 · 별점 평균 (로그인 없이 가능)
+export const fetchReviewSummary = () => request(`${BASE}?action=reviewSummary`);
+
+// 한 유치원의 후기 목록 + 내가 쓸 수 있는지 (로그인 없이 가능)
+export const fetchReviews = (kindergartenId) =>
+  request(`${BASE}?action=reviewList&kindergartenId=${encodeURIComponent(kindergartenId)}`);
+
+// 보호자: 후기 쓰기 · 수정
+export const saveReview = (kindergartenId, rating, content) =>
+  request(`${BASE}?action=reviewSave`, {
+    method: 'POST',
+    body: JSON.stringify({ kindergartenId, rating, content })
+  });
+
+// 보호자: 내 후기 삭제
+export const removeReview = (kindergartenId) =>
+  request(`${BASE}?action=reviewRemove`, {
+    method: 'POST',
+    body: JSON.stringify({ kindergartenId })
+  });
+
+// 내 주변 시설이 멍세권에 등록된 유치원인지 찾기 (이름이 같고, 주소가 같거나 위치가 150m 안)
+const squash = (text) => String(text || '').replace(/[\s()]/g, '').toLowerCase();
+export function findRegisteredKindergarten(place, registered = []) {
+  return (
+    registered.find((one) => {
+      if (squash(one.name) !== squash(place.title)) return false;
+      if (squash(one.address) === squash(place.address)) return true;
+      if (one.lat === null || one.lng === null || !Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return false;
+      const meters = Math.hypot((one.lat - place.lat) * 111000, (one.lng - place.lng) * 91000);
+      return meters <= 150;
+    }) || null
+  );
+}

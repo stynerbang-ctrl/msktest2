@@ -210,11 +210,13 @@ async function withdrawInfo(res, db, body, me) {
     add('우리 아이가 찍힌 유치원 사진', await count(db, `SELECT COUNT(*) AS n FROM dog_photos WHERE dog_id ${mine}`, id), '장');
     add('그림일기', await count(db, `SELECT COUNT(*) AS n FROM picture_diaries WHERE dog_id ${mine}`, id), '개');
     add('소통창 대화', await count(db, `SELECT COUNT(*) AS n FROM diary_messages WHERE dog_id ${mine}`, id), '개');
+    add('작성한 유치원 후기', await count(db, 'SELECT COUNT(*) AS n FROM kindergarten_reviews WHERE user_id = ?', id), '개');
   } else {
     const mine = 'IN (SELECT id FROM kindergartens WHERE teacher_id = ?)';
     add('운영 중인 유치원', await count(db, 'SELECT COUNT(*) AS n FROM kindergartens WHERE teacher_id = ?', id), '곳');
     add('유치원 사진', await count(db, `SELECT COUNT(*) AS n FROM dog_photos WHERE kindergarten_id ${mine}`, id), '장');
     add('공지사항·행사 글', await count(db, `SELECT COUNT(*) AS n FROM kindergarten_posts WHERE kindergarten_id ${mine}`, id), '개');
+    add('우리 유치원에 달린 후기', await count(db, `SELECT COUNT(*) AS n FROM kindergarten_reviews WHERE kindergarten_id ${mine}`, id), '개');
   }
   add('커뮤니티 글 (사진 포함)', await count(db, 'SELECT COUNT(*) AS n FROM community_posts WHERE author_id = ?', id), '개');
   add(

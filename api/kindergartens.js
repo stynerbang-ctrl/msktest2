@@ -9,23 +9,32 @@
 // POST ?action=join       보호자용: 유치원 등록 신청 (보낼 반려견 선택)
 // POST ?action=cancel     보호자용: 대기 중인 신청 취소
 // POST ?action=review     선생님용: 승인 / 거부
+//
+// 이용 후기 (별점 + 글)
+// GET  ?action=reviewSummary             등록된 유치원별 후기 수·별점 평균 (로그인 없이 가능)
+// GET  ?action=reviewList&kindergartenId= 후기 목록 + 내가 쓸 수 있는지 (로그인 없이 가능)
+// POST ?action=reviewSave                보호자용: 후기 쓰기·수정 (그 유치원에 승인된 보호자만)
+// POST ?action=reviewRemove              보호자용: 내 후기 삭제
 import { getPool, readBody } from './_lib/db.js';
 import { getUserFromRequest } from './_lib/auth.js';
 
-export default async function handler(req, res) {
-  const me = getUserFromRequest(req);
-  if (!me) {
-    return res.status(401).json({ message: '로그인이 필요합니다.' });
-  }
+// 로그인 없이 볼 수 있는 요청 (내 주변 화면에서 로그인 전에도 후기를 볼 수 있게)
+const PUBLIC_ACTIONS = ['reviewSummary', 'reviewList'];
 
+export default async function handler(req, res) {
   const action = String(req.query.action || '');
   const routes = {
-    GET: { mine, search, requests },
-    POST: { register, join, cancel, review }
+    GET: { mine, search, requests, reviewSummary, reviewList },
+    POST: { register, join, cancel, review, reviewSave, reviewRemove }
   };
-  const fn = routes[req.method]?.[action];
+  const fn = Object.hasOwn(routes[req.method] || {}, action) ? routes[req.method][action] : null;
   if (!fn) {
     return res.status(404).json({ message: '알 수 없는 요청입니다.' });
+  }
+
+  const me = getUserFromRequest(req);
+  if (!me && !PUBLIC_ACTIONS.includes(action)) {
+    return res.status(401).json({ message: '로그인이 필요합니다.' });
   }
 
   try {
@@ -366,4 +375,143 @@ async function review(req, res, me, db) {
   } finally {
     conn.release();
   }
+}
+
+// ================= 이용 후기 =================
+const REVIEW_MIN = 5;
+const REVIEW_MAX = 500;
+
+// ---------- GET reviewSummary: 유치원별 후기 수 · 별점 평균 ----------
+async function reviewSummary(req, res, me, db) {
+  const [rows] = await db.query(
+    `SELECT k.id, k.name, k.address, k.lat, k.lng,
+            COUNT(r.id) AS review_count, ROUND(AVG(r.rating), 1) AS average
+       FROM kindergartens k
+       LEFT JOIN kindergarten_reviews r ON r.kindergarten_id = k.id
+      GROUP BY k.id, k.name, k.address, k.lat, k.lng`
+  );
+  return res.status(200).json({
+    items: rows.map((row) => ({
+      kindergartenId: row.id,
+      name: row.name,
+      address: row.address,
+      lat: row.lat === null ? null : Number(row.lat),
+      lng: row.lng === null ? null : Number(row.lng),
+      count: Number(row.review_count),
+      average: row.average === null ? null : Number(row.average)
+    }))
+  });
+}
+
+// 이 보호자가 그 유치원에 승인된 회원인지
+async function isApprovedMember(db, kindergartenId, userId) {
+  const [rows] = await db.query(
+    "SELECT id FROM kindergarten_members WHERE kindergarten_id = ? AND user_id = ? AND status = 'approved'",
+    [kindergartenId, userId]
+  );
+  return rows.length > 0;
+}
+
+// ---------- GET reviewList: 후기 목록 + 쓰기 가능 여부 ----------
+async function reviewList(req, res, me, db) {
+  const kindergartenId = Number(req.query.kindergartenId);
+  if (!Number.isInteger(kindergartenId) || kindergartenId < 1) {
+    return res.status(400).json({ message: '유치원을 선택해 주세요.' });
+  }
+
+  const [[kindergarten]] = await db.query('SELECT id, name, address FROM kindergartens WHERE id = ?', [kindergartenId]);
+  if (!kindergarten) {
+    return res.status(404).json({ message: '유치원을 찾을 수 없습니다.' });
+  }
+
+  const [[total]] = await db.query(
+    'SELECT COUNT(*) AS cnt, ROUND(AVG(rating), 1) AS average FROM kindergarten_reviews WHERE kindergarten_id = ?',
+    [kindergartenId]
+  );
+  const [rows] = await db.query(
+    `SELECT r.id, r.user_id, r.rating, r.content, r.created_at, r.updated_at, u.nickname
+       FROM kindergarten_reviews r
+       JOIN users u ON u.id = r.user_id
+      WHERE r.kindergarten_id = ?
+      ORDER BY r.created_at DESC, r.id DESC
+      LIMIT 100`,
+    [kindergartenId]
+  );
+
+  // 쓸 수 있는 사람: 이 유치원에 승인된 보호자
+  let reason = null; // 쓸 수 없는 이유: login | teacher | member
+  if (!me) reason = 'login';
+  else if (me.role !== 'owner') reason = 'teacher';
+  else if (!(await isApprovedMember(db, kindergartenId, me.id))) reason = 'member';
+
+  const mineRow = me ? rows.find((row) => row.user_id === me.id) : null;
+  return res.status(200).json({
+    kindergarten,
+    summary: { count: Number(total.cnt), average: total.average === null ? null : Number(total.average) },
+    items: rows.map((row) => ({
+      id: row.id,
+      rating: row.rating,
+      content: row.content,
+      nickname: row.nickname,
+      createdAt: row.created_at,
+      edited: new Date(row.updated_at).getTime() - new Date(row.created_at).getTime() > 1000,
+      mine: !!me && row.user_id === me.id
+    })),
+    canWrite: reason === null,
+    reason,
+    myReview: mineRow ? { rating: mineRow.rating, content: mineRow.content } : null
+  });
+}
+
+// ---------- POST reviewSave: 후기 쓰기 · 수정 ----------
+async function reviewSave(req, res, me, db) {
+  if (!onlyOwner(me, res)) return;
+  const body = readBody(req);
+  const kindergartenId = Number(body.kindergartenId);
+  const rating = Number(body.rating);
+  const content = String(body.content ?? '').trim();
+
+  if (!Number.isInteger(kindergartenId) || kindergartenId < 1) {
+    return res.status(400).json({ message: '유치원을 선택해 주세요.' });
+  }
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ message: '별점을 1점부터 5점 사이로 선택해 주세요.' });
+  }
+  const length = [...content].length;
+  if (length < REVIEW_MIN) {
+    return res.status(400).json({ message: `후기는 ${REVIEW_MIN}자 이상 써 주세요.` });
+  }
+  if (length > REVIEW_MAX) {
+    return res.status(400).json({ message: `후기는 ${REVIEW_MAX}자까지 쓸 수 있습니다.` });
+  }
+  if (!(await isApprovedMember(db, kindergartenId, me.id))) {
+    return res.status(403).json({ message: '이 유치원에 가입이 승인된 보호자만 후기를 쓸 수 있습니다.' });
+  }
+
+  const [result] = await db.query(
+    `INSERT INTO kindergarten_reviews (kindergarten_id, user_id, rating, content)
+     VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE rating = VALUES(rating), content = VALUES(content)`,
+    [kindergartenId, me.id, rating, content]
+  );
+  // 새로 쓰면 affectedRows 1, 고치면 2 (바뀐 게 없으면 0)
+  return res.status(200).json({ message: result.affectedRows === 1 ? '후기를 등록했습니다.' : '후기를 수정했습니다.' });
+}
+
+// ---------- POST reviewRemove: 내 후기 삭제 ----------
+async function reviewRemove(req, res, me, db) {
+  if (!onlyOwner(me, res)) return;
+  const body = readBody(req);
+  const kindergartenId = Number(body.kindergartenId);
+  if (!Number.isInteger(kindergartenId) || kindergartenId < 1) {
+    return res.status(400).json({ message: '유치원을 선택해 주세요.' });
+  }
+  const [result] = await db.query('DELETE FROM kindergarten_reviews WHERE kindergarten_id = ? AND user_id = ?', [
+    kindergartenId,
+    me.id
+  ]);
+  if (result.affectedRows === 0) {
+    return res.status(404).json({ message: '삭제할 후기가 없습니다.' });
+  }
+  return res.status(200).json({ message: '후기를 삭제했습니다.' });
 }
