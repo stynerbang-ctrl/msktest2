@@ -6,6 +6,8 @@ const post = (action, body) =>
   request(`${BASE}?action=${action}`, { method: 'POST', body: JSON.stringify(body) });
 
 export const fetchDiary = (dogId, date) => request(`${BASE}?action=get&dogId=${dogId}&date=${date}`);
+// 이번 주(월요일 날짜부터 7일)에 그림일기가 있는 날
+export const fetchDiaryWeek = (dogId, monday) => request(`${BASE}?action=week&dogId=${dogId}&date=${monday}`);
 export const wakeDiaryServer = () => post('wake', {});
 export const writeDiaryText = (dogId, keywords) => post('write', { dogId, keywords });
 export const saveDiary = (diary) => post('save', diary);

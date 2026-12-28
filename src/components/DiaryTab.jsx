@@ -3,11 +3,13 @@
 // 보호자: 완성된 그림일기 보기 · 저장
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
-import { fetchPhotos, todayString } from '../lib/photoApi';
+import WeekTabs from './WeekTabs';
+import { fetchPhotos, thisWeekDays, todayString } from '../lib/photoApi';
 import {
   deleteDiary,
   downloadDiaryImage,
   fetchDiary,
+  fetchDiaryWeek,
   redrawDiary,
   saveDiary,
   wakeDiaryServer,
@@ -22,6 +24,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
   const [dogId, setDogId] = useState(null);
   const [diary, setDiary] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [week, setWeek] = useState({ dogId: null, dates: [] }); // 이번 주에 일기가 있는 날
   const [photos, setPhotos] = useState([]); // 선생님: 그날 이 반려견 사진
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -51,6 +54,20 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
     const data = await fetchDiary(dogId, selectedDate);
     if (viewing.current === key) setDiary(data.diary);
   }, [dogId, selectedDate]);
+
+  // 이번 주 탭에 표시할 일기 있는 날 (못 불러와도 날짜 이동은 할 수 있음)
+  const loadWeek = useCallback(async () => {
+    if (!dogId) return;
+    try {
+      const data = await fetchDiaryWeek(dogId, thisWeekDays()[0].date);
+      setWeek({ dogId, dates: data.dates });
+    } catch {
+      setWeek({ dogId, dates: [] });
+    }
+  }, [dogId]);
+  useEffect(() => {
+    loadWeek();
+  }, [loadWeek]);
 
   // 반려견이나 날짜를 바꾸면 처음부터 다시
   useEffect(() => {
@@ -110,6 +127,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
       });
       showToast(data.message);
       setEditing(false);
+      loadWeek();
       await load();
     });
 
@@ -119,6 +137,7 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
       const data = await deleteDiary(dogId, selectedDate);
       showToast(data.message);
       setForm(EMPTY);
+      loadWeek();
       await load();
     });
   };
@@ -178,6 +197,14 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
           </button>
         )}
       </div>
+
+      <WeekTabs
+        title="이번 주 그림일기"
+        marks={week.dogId === dogId ? Object.fromEntries(week.dates.map((d) => [d, '일기'])) : {}}
+        selectedDate={selectedDate}
+        onSelect={setSelectedDate}
+        disabled={Boolean(working)}
+      />
 
       <div className="flex flex-wrap gap-1.5">
         {dogs.map((d) => (

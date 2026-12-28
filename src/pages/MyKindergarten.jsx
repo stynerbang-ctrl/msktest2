@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import DiaryTab from '../components/DiaryTab';
 import DogProfileModal from '../components/DogProfileModal';
+import WeekTabs from '../components/WeekTabs';
 import { fetchNearbyKindergartens, formatDistance } from '../lib/naverPlaces';
 import { formatPhone } from '../lib/authApi';
 import {
@@ -34,7 +35,6 @@ import {
   runAiClassify,
   uploadPhotos,
   downloadPhoto,
-  thisWeekDays,
   todayString
 } from '../lib/photoApi';
 import { fetchNote, saveNote, fetchMessages, sendMessage } from '../lib/noteApi';
@@ -903,37 +903,14 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
               )}
 
               {/* 이번 주 사진: 날짜(요일) 탭 */}
-              <div className="space-y-1.5">
-                <div className="text-[13px] text-gray-500">이번 주 사진</div>
-                <div className="grid grid-cols-7 gap-1">
-                  {thisWeekDays().map((day) => {
-                    const info = photoDates.find((d) => d.date === day.date);
-                    const isFuture = day.date > todayString();
-                    return (
-                      <button
-                        key={day.date}
-                        onClick={() => setSelectedDate(day.date)}
-                        disabled={isFuture}
-                        aria-pressed={day.date === selectedDate}
-                        className={`py-1 rounded-lg text-[13px] font-bold border whitespace-nowrap ${
-                          day.date === selectedDate
-                            ? 'bg-amber-500 text-white border-amber-500'
-                            : isFuture
-                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
-                            : info
-                            ? 'bg-white text-amber-800 border-amber-200'
-                            : 'bg-white text-gray-400 border-gray-200'
-                        }`}
-                      >
-                        <span className="block">{day.label}</span>
-                        <span className="block h-4 text-[11px] leading-4">
-                          {!info ? '' : role === 'teacher' && info.pending > 0 ? '대기' : `${info.count}장`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <WeekTabs
+                title="이번 주 사진"
+                marks={Object.fromEntries(
+                  photoDates.map((d) => [d.date, role === 'teacher' && d.pending > 0 ? '대기' : `${d.count}장`])
+                )}
+                selectedDate={selectedDate}
+                onSelect={setSelectedDate}
+              />
 
               {/* 보호자: 반려견이 여러 마리면 반려견별 보기 */}
               {role === 'owner' && myKgDogs.length > 1 && (

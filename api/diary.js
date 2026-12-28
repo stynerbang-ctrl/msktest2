@@ -1,6 +1,7 @@
 // /api/diary  반려견 그림일기 (글: Cloud Run / 그림: Cloudflare Workers AI + R2)
 //
 // GET  ?action=get&dogId=&date=YYYY-MM-DD   그 날짜 그림일기 (그림이 완성됐는지도 함께)
+// GET  ?action=week&dogId=&date=월요일날짜     그 주(7일)에 그림일기가 있는 날
 // POST ?action=wake                         선생님: 쉬고 있는 일기 서버 깨우기
 // POST ?action=write                        선생님: { dogId, keywords } → AI가 쓴 글 (저장 전)
 // POST ?action=save                         선생님: { dogId, date, photoId, keywords, title, content }
@@ -27,7 +28,7 @@ export default async function handler(req, res) {
   if (!me) return res.status(401).json({ message: '로그인이 필요합니다.' });
 
   const action = String(req.query.action || '');
-  const routes = { GET: { get }, POST: { wake, write, save, redraw, remove } };
+  const routes = { GET: { get, week }, POST: { wake, write, save, redraw, remove } };
   const fn = routes[req.method]?.[action];
   if (!fn) return res.status(404).json({ message: '알 수 없는 요청입니다.' });
   if (req.method === 'POST' && me.role !== 'teacher') {
@@ -115,6 +116,17 @@ async function findPhoto(db, dog, photoId) {
 
 async function deletePicture(key) {
   await Promise.all(pictureFiles(key).map((k) => deleteObject(k).catch((error) => console.error('R2 delete failed:', error))));
+}
+
+// ---------- GET week: 이번 주에 그림일기가 있는 날 (날짜 탭 표시용) ----------
+async function week(req, res, me, db, dog, params) {
+  const [rows] = await db.query(
+    `SELECT DATE_FORMAT(diary_date, '%Y-%m-%d') AS d FROM picture_diaries
+      WHERE dog_id = ? AND diary_date >= ? AND diary_date < DATE_ADD(?, INTERVAL 7 DAY)
+      ORDER BY diary_date`,
+    [dog.id, params.date, params.date]
+  );
+  return res.status(200).json({ dates: rows.map((row) => row.d) });
 }
 
 // ---------- GET get ----------
