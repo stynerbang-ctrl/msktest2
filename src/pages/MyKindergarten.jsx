@@ -27,13 +27,14 @@ import {
 } from '../lib/postApi';
 import {
   fetchPhotos,
-  fetchPhotoDates,
+  fetchWeekPhotoDates,
   fetchKindergartenDogs,
   assignPhotoDog,
   deletePhoto,
   runAiClassify,
   uploadPhotos,
   downloadPhoto,
+  thisWeekDays,
   todayString
 } from '../lib/photoApi';
 import { fetchNote, saveNote, fetchMessages, sendMessage } from '../lib/noteApi';
@@ -96,7 +97,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   // ---------- 사진 (R2 + DB) ----------
   const [photos, setPhotos] = useState([]);
   const [photosLoading, setPhotosLoading] = useState(false);
-  const [photoDates, setPhotoDates] = useState([]); // 이번 달 사진 있는 날
+  const [photoDates, setPhotoDates] = useState([]); // 이번 주 사진 있는 날
   const [dogFilter, setDogFilter] = useState('all'); // 보호자: 반려견별 보기
   const [kgDogs, setKgDogs] = useState([]); // 선생님: 우리 유치원 반려견 (직접 분류용)
   const [uploadProgress, setUploadProgress] = useState(null); // { done, total }
@@ -361,9 +362,9 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const loadPhotos = useCallback(async (date) => {
     setPhotosLoading(true);
     try {
-      const [list, dates] = await Promise.all([fetchPhotos(date), fetchPhotoDates(date.slice(0, 7))]);
+      const [list, dates] = await Promise.all([fetchPhotos(date), fetchWeekPhotoDates()]);
       setPhotos(list.items);
-      setPhotoDates(dates.items);
+      setPhotoDates(dates);
       setSlideIdx(0);
     } catch (err) {
       setPhotos([]);
@@ -901,26 +902,38 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                 </button>
               )}
 
-              {/* 이번 달 사진 있는 날 */}
-              {photoDates.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 items-center">
-                  <span className="text-[13px] text-gray-500">이번 달 사진</span>
-                  {photoDates.map((d) => (
-                    <button
-                      key={d.date}
-                      onClick={() => setSelectedDate(d.date)}
-                      className={`px-2 py-0.5 rounded-lg text-[13px] font-bold border ${
-                        d.date === selectedDate
-                          ? 'bg-amber-500 text-white border-amber-500'
-                          : 'bg-white text-amber-800 border-amber-200'
-                      }`}
-                    >
-                      {Number(d.date.slice(5, 7))}/{Number(d.date.slice(8))}
-                      {role === 'teacher' && d.pending > 0 ? ' 대기' : ''}
-                    </button>
-                  ))}
+              {/* 이번 주 사진: 날짜(요일) 탭 */}
+              <div className="space-y-1.5">
+                <div className="text-[13px] text-gray-500">이번 주 사진</div>
+                <div className="grid grid-cols-7 gap-1">
+                  {thisWeekDays().map((day) => {
+                    const info = photoDates.find((d) => d.date === day.date);
+                    const isFuture = day.date > todayString();
+                    return (
+                      <button
+                        key={day.date}
+                        onClick={() => setSelectedDate(day.date)}
+                        disabled={isFuture}
+                        aria-pressed={day.date === selectedDate}
+                        className={`py-1 rounded-lg text-[13px] font-bold border whitespace-nowrap ${
+                          day.date === selectedDate
+                            ? 'bg-amber-500 text-white border-amber-500'
+                            : isFuture
+                            ? 'bg-gray-50 text-gray-300 border-gray-100 cursor-not-allowed'
+                            : info
+                            ? 'bg-white text-amber-800 border-amber-200'
+                            : 'bg-white text-gray-400 border-gray-200'
+                        }`}
+                      >
+                        <span className="block">{day.label}</span>
+                        <span className="block h-4 text-[11px] leading-4">
+                          {!info ? '' : role === 'teacher' && info.pending > 0 ? '대기' : `${info.count}장`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
 
               {/* 보호자: 반려견이 여러 마리면 반려견별 보기 */}
               {role === 'owner' && myKgDogs.length > 1 && (

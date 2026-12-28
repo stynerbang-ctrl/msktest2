@@ -82,3 +82,25 @@ export function todayString() {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// 이번 주 월요일~일요일 (예: { date: '2026-12-28', label: '28(월)' })
+export function thisWeekDays() {
+  const [year, month, day] = todayString().split('-').map(Number);
+  const fromMonday = (new Date(year, month - 1, day).getDay() + 6) % 7; // 월요일이면 0, 일요일이면 6
+  return ['월', '화', '수', '목', '금', '토', '일'].map((name, i) => {
+    const d = new Date(year, month - 1, day - fromMonday + i);
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+      label: `${d.getDate()}(${name})`
+    };
+  });
+}
+
+// 이번 주에 사진 있는 날 (한 주가 두 달에 걸치면 두 달 모두 조회)
+export async function fetchWeekPhotoDates() {
+  const week = thisWeekDays().map((d) => d.date);
+  const months = [...new Set(week.filter((d) => d <= todayString()).map((d) => d.slice(0, 7)))];
+  const results = await Promise.all(months.map(fetchPhotoDates));
+  return results.flatMap((r) => r.items).filter((d) => week.includes(d.date));
+}
