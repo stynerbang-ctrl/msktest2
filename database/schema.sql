@@ -42,7 +42,6 @@ CREATE TABLE kindergartens (
     teacher_id INT NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
     address VARCHAR(255) NOT NULL,
-    dog_size_type VARCHAR(10) DEFAULT '전견종', -- 사용하지 않는 컬럼
     lat DECIMAL(10, 7),                    -- 위도
     lng DECIMAL(10, 7),                    -- 경도
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -229,35 +228,6 @@ CREATE TABLE community_post_images (
     sort_order INT DEFAULT 0,              -- 사진 순서
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
-);
-
-
--- ---------- 주변 시설 (만들어 두었지만 지금 코드에서는 쓰지 않는 테이블) ----------
-
--- 17. 시설
-CREATE TABLE places (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    naver_place_id VARCHAR(100) UNIQUE,
-    name VARCHAR(100) NOT NULL,
-    category VARCHAR(50) NOT NULL,
-    address VARCHAR(255) NOT NULL,
-    lat DECIMAL(10, 7) NOT NULL,
-    lng DECIMAL(10, 7) NOT NULL,
-    sentiment_rating DECIMAL(3, 2) NULL,
-    review_count INT DEFAULT 0,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-
--- 18. 시설 후기
-CREATE TABLE place_reviews (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    place_id INT NOT NULL,
-    review_text TEXT NOT NULL,
-    sentiment_score DECIMAL(3, 2) NULL,
-    sentiment_label VARCHAR(10) NULL,
-    source VARCHAR(50),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (place_id) REFERENCES places(id) ON DELETE CASCADE
 );
 
 SHOW TABLES;
