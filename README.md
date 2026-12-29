@@ -107,18 +107,12 @@ npm install
 
 **2. 데이터베이스 만들기**
 
-MySQL Workbench에서 DB를 만듭니다.
-
-```sql
-CREATE DATABASE mungsekwon CHARACTER SET utf8mb4;
-```
-
-`database/schema.sql`을 열어 위쪽의 `USE sc_25K_DA7_p2_2;`를 `USE mungsekwon;`으로 바꾸고 전체 실행합니다. 테이블 18개가 만들어집니다.
-`database/add_*.sql`은 예전 DB를 고칠 때 쓴 파일이라 실행하지 않습니다.
+MySQL Workbench에서 `database/schema.sql`을 열어 전체 실행합니다. `mungsekwon`이라는 DB와 테이블 18개가 만들어집니다.
+이미 있는 다른 DB를 쓰려면 `CREATE DATABASE` 문장을 지우고 `USE` 뒤의 이름을 바꿉니다.
 
 **3. 환경 변수 채우기**
 
-`.env.example`을 복사해 `.env.local`을 만들고 값을 채웁니다.
+`.env.example`을 복사해 `.env.local`을 만들고 값을 채웁니다. `DB_NAME`에는 위에서 만든 `mungsekwon`을 적습니다.
 
 | 값 | 없으면 안 되는 기능 |
 |---|---|

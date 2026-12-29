@@ -5,11 +5,7 @@
 --
 -- 실행 순서: 1_tables_easy.sql → 2_sample_data.sql → 3_queries_easy.sql
 --
--- 원래 schema.sql 과 다른 점
---   1) ENUM(정해진 값만 허용) 대신 VARCHAR 사용
---   2) INDEX(검색 속도용), COMMENT, ENGINE 같은 옵션 생략
---   3) 한글 설정(utf8mb4)은 DB를 만들 때 한 번만 적기
--- 테이블 이름과 칸 이름은 원래와 똑같습니다.
+-- 테이블은 database/schema.sql 과 똑같고, DB 이름만 다릅니다.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS mungsekwon_practice
