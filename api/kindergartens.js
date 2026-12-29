@@ -64,7 +64,7 @@ function onlyOwner(me, res) {
 
 async function getTeacherKindergarten(db, teacherId) {
   const [rows] = await db.query(
-    'SELECT id, name, address, lat, lng, dog_size_type FROM kindergartens WHERE teacher_id = ?',
+    'SELECT id, name, address, lat, lng FROM kindergartens WHERE teacher_id = ?',
     [teacherId]
   );
   return rows[0] || null;
