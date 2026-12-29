@@ -94,6 +94,7 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
   const [slideIdx, setSlideIdx] = useState(0);
   const [chatInput, setChatInput] = useState('');
   const touchStartX = useRef(null);
+  const [photoRatio, setPhotoRatio] = useState(4 / 3); // 지금 보는 사진의 가로÷세로 비율
 
   // ---------- 사진 (R2 + DB) ----------
   const [photos, setPhotos] = useState([]);
@@ -989,27 +990,37 @@ export default function MyKindergarten({ role, userInfo, showToast }) {
                     touchStartX.current = null;
                   }}
                 >
-                  <img
-                    src={visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].url}
-                    alt=""
-                    className="w-full h-72 object-cover"
-                  />
-                  {slideIdx > 0 && (
-                    <button
-                      onClick={() => setSlideIdx(slideIdx - 1)}
-                      className="absolute left-2 top-32 w-8 h-8 rounded-full bg-black/40 text-white font-black"
-                    >
-                      ‹
-                    </button>
-                  )}
-                  {slideIdx < visiblePhotos.length - 1 && (
-                    <button
-                      onClick={() => setSlideIdx(slideIdx + 1)}
-                      className="absolute right-2 top-32 w-8 h-8 rounded-full bg-black/40 text-white font-black"
-                    >
-                      ›
-                    </button>
-                  )}
+                  {/* 사진 칸: 사진 비율에 맞춰 높이가 바뀜 (아주 긴 사진은 화면 높이의 70%까지만) */}
+                  <div
+                    className="relative w-full"
+                    style={{ aspectRatio: photoRatio, maxHeight: '70vh', transition: 'aspect-ratio 0.25s ease' }}
+                  >
+                    <img
+                      src={visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].url}
+                      alt=""
+                      onLoad={(e) => {
+                        const { naturalWidth, naturalHeight } = e.currentTarget;
+                        if (naturalWidth && naturalHeight) setPhotoRatio(naturalWidth / naturalHeight);
+                      }}
+                      className="absolute inset-0 w-full h-full object-contain"
+                    />
+                    {slideIdx > 0 && (
+                      <button
+                        onClick={() => setSlideIdx(slideIdx - 1)}
+                        className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white font-black"
+                      >
+                        ‹
+                      </button>
+                    )}
+                    {slideIdx < visiblePhotos.length - 1 && (
+                      <button
+                        onClick={() => setSlideIdx(slideIdx + 1)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/40 text-white font-black"
+                      >
+                        ›
+                      </button>
+                    )}
+                  </div>
                   <div className="bg-white px-4 py-2.5 flex justify-between items-center text-xs">
                     <span className="font-bold text-gray-800">
                       {visiblePhotos[Math.min(slideIdx, visiblePhotos.length - 1)].dogName}
