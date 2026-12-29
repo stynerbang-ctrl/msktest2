@@ -157,7 +157,6 @@ msktest2
 │  ├─ auth/             회원가입, 로그인, 회원정보
 │  └─ _lib/             DB, 사진 저장소, AI 연결
 ├─ database/            테이블 만드는 SQL
-│  └─ easy/             쉬운 버전 SQL (연습용)
 └─ docs/                설명 문서와 화면 그림
 ```
 
