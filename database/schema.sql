@@ -1,21 +1,11 @@
 -- ============================================================
--- 멍세권 데이터베이스 만들기 (테이블 18개)
---
--- 실행 방법: MySQL Workbench에서 이 파일을 열고 전체 실행 (번개 모양 버튼)
---
--- * 이미 테이블이 만들어진 DB에는 다시 실행할 필요가 없습니다.
---   이 파일에는 데이터를 지우는 명령이 없습니다.
--- * 정해진 DB(예: 학원 DB)를 써야 하면 CREATE DATABASE 문장은 지우고,
---   USE 뒤의 이름을 그 DB 이름으로 바꾸세요.
--- * .env.local 의 DB_NAME 에는 USE 뒤의 이름을 똑같이 적습니다.
---
--- 테이블 순서가 중요합니다. 다른 테이블이 가리키는 테이블을 먼저 만들어야 합니다.
+-- 테이블 순서 중요! PK, FK 때문에 순서대로 만들어야 함
 -- 예) users 를 먼저 만들어야 dogs 의 owner_id 가 users 를 가리킬 수 있음
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS mungsekwon
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE mungsekwon;
+USE sc_25K_DA7_p2_2;
 
 
 -- ---------- 회원 ----------
@@ -52,7 +42,7 @@ CREATE TABLE kindergartens (
     teacher_id INT NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
     address VARCHAR(255) NOT NULL,
-    dog_size_type VARCHAR(10) DEFAULT '전견종',
+    dog_size_type VARCHAR(10) DEFAULT '전견종', -- 사용하지 않는 컬럼
     lat DECIMAL(10, 7),                    -- 위도
     lng DECIMAL(10, 7),                    -- 경도
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
