@@ -198,8 +198,8 @@ function PhotoViewer({ photo, hasPrev, hasNext, onPrev, onNext, onClose, showToa
 
   const handleSave = async () => {
     try {
-      await downloadPhoto(photo.id);
-      showToast('사진을 저장했습니다!');
+      const message = await downloadPhoto(photo);
+      if (message) showToast(message);
     } catch (err) {
       showToast(err.message);
     }

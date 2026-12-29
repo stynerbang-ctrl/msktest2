@@ -151,8 +151,8 @@ export default function DiaryTab({ role, dogs, selectedDate, setSelectedDate, sh
 
   const handleDownload = () =>
     run('download', async () => {
-      await downloadDiaryImage({ ...diary, dogName: dog.name, date: selectedDate });
-      showToast('그림일기를 저장했습니다!');
+      const message = await downloadDiaryImage({ ...diary, dogName: dog.name, date: selectedDate });
+      if (message) showToast(message);
     });
 
   const startEdit = () => {
