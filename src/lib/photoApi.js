@@ -1,5 +1,6 @@
 // 유치원 사진 서버(api/photos.js) 호출 함수 모음
 import { request } from './authApi';
+import { saveFile, saveMessage } from './saveFile';
 
 const BASE = '/api/photos';
 const post = (action, body) =>
@@ -67,13 +68,27 @@ export async function uploadDogProfile(dogId, files) {
 // 사진 파일로 저장 ("사진 저장" 버튼)
 // 누를 때마다 서버에서 새 내려받기 주소(5분)를 받아서 저장하므로,
 // 페이지를 오래 열어 두었어도 저장이 됩니다.
-export async function downloadPhoto(photoId) {
-  const { url } = await request(`${BASE}?action=download&photoId=${photoId}`);
-  const a = document.createElement('a');
-  a.href = url;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+// 결과로 화면에 띄울 안내 문구를 돌려줍니다. (저장을 취소하면 빈 글자)
+export async function downloadPhoto(photo) {
+  const getUrl = async () => (await request(`${BASE}?action=download&photoId=${photo.id}`)).url;
+  const ext = photo.url.split('?')[0].split('.').pop();
+
+  const result = await saveFile({
+    fileName: `멍세권_${photo.dogName || '사진'}_${photo.date}_${photo.id}.${ext}`,
+    getBlob: async () => {
+      const res = await fetch(await getUrl(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('사진을 불러오지 못했습니다.');
+      return res.blob();
+    },
+    download: async () => {
+      const a = document.createElement('a');
+      a.href = await getUrl();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  });
+  return saveMessage(result, '사진을 저장했습니다!');
 }
 
 // 오늘 날짜 YYYY-MM-DD (한국 시간 기준, 내 컴퓨터 시계)

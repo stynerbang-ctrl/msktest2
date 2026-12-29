@@ -1,5 +1,6 @@
 // 그림일기 서버(api/diary.js) 호출 함수 모음
 import { request } from './authApi';
+import { saveFile, saveMessage } from './saveFile';
 
 const BASE = '/api/diary';
 const post = (action, body) =>
@@ -14,8 +15,28 @@ export const saveDiary = (diary) => post('save', diary);
 export const redrawDiary = (dogId, date) => post('redraw', { dogId, date });
 export const deleteDiary = (dogId, date) => post('remove', { dogId, date });
 
-// 그림 + 글을 그림일기 한 장(PNG)으로 만들어 내려받기
-export async function downloadDiaryImage({ dogName, date, title, content, pictureUrl }) {
+// 그림일기 저장. 결과로 화면에 띄울 안내 문구를 돌려줍니다. (저장을 취소하면 빈 글자)
+export async function downloadDiaryImage(diary) {
+  const fileName = `멍세권_그림일기_${diary.dogName}_${diary.date}.png`;
+  const result = await saveFile({
+    fileName,
+    getBlob: () => makeDiaryImage(diary),
+    download: async () => {
+      const url = URL.createObjectURL(await makeDiaryImage(diary));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  });
+  return saveMessage(result, '그림일기를 저장했습니다!');
+}
+
+// 그림 + 글을 그림일기 한 장(PNG)으로 만들기
+async function makeDiaryImage({ date, title, content, pictureUrl }) {
   // 화면에 보이던 사진 캐시를 쓰면 브라우저가 막을 수 있어서 새로 받습니다.
   const res = await fetch(pictureUrl, { cache: 'no-store' });
   if (!res.ok) throw new Error('그림을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.');
@@ -59,13 +80,5 @@ export async function downloadDiaryImage({ dogName, date, title, content, pictur
   ctx.font = font;
   lines.forEach((t, i) => ctx.fillText(t, PAD + 20, 120 + imgH + 75 + i * 64));
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `멍세권_그림일기_${dogName}_${date}.png`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
