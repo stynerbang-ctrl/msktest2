@@ -69,7 +69,6 @@ erDiagram
 | | `picture_diaries` | 그림일기 |
 | | `daily_notes`, `diary_messages` | 특이사항, 소통창 대화 |
 | 커뮤니티 | `community_posts`, `community_comments`, `community_post_images` | 글, 댓글, 사진 경로 |
-| 주변 시설 | `places`, `place_reviews` | 만들어 두었지만 **지금 코드에서는 쓰지 않음** |
 
 주변 시설은 네이버에서 바로 검색하고, AI 후기 점수는 `src/data/kindergartenScores.js` 파일에 들어 있습니다.
 
