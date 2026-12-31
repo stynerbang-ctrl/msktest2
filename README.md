@@ -50,7 +50,7 @@
 | 외부 API | 네이버 지도 API, 네이버 지역 검색 API | 지도 표시, 시설 검색 |
 | 배포와 협업 | VS Code, Git/GitHub, Vercel, Notion, Figma | 개발, 배포, 회의록, 화면 설계 |
 
-> Python AI 서버와 후기 분석 코드는 이 저장소에 들어 있지 않습니다. 이 저장소에는 화면, 서버, DB 코드가 있습니다.
+> AI 서버와 후기 분석 코드는 [ai 폴더](ai/README.md)에 있습니다.
 
 ```mermaid
 flowchart LR
@@ -156,6 +156,7 @@ msktest2
 ├─ api/                 서버 (Node.js)
 │  ├─ auth/             회원가입, 로그인, 회원정보
 │  └─ _lib/             DB, 사진 저장소, AI 연결
+├─ ai/                  AI 서버와 후기 분석 코드 (Python)
 ├─ database/            테이블 만드는 SQL
 └─ docs/                설명 문서와 화면 그림
 ```
@@ -224,7 +225,9 @@ msktest2
 - 농림축산식품부, 농림축산검역본부, 「반려동물(동물) 보호·복지 실태조사」 각 연도 ([2025년 결과](https://www.mafra.go.kr/bbs/home/792/578282/artclView.do))
 - 실태조사 수치를 확인한 기사: 데일리벳 2025. 7., 2026. 7. ([2026년 기사](https://www.dailyvet.co.kr/?p=290269)), 세계일보 2025. 6.
 - 참고한 논문: (논문을 참고했다면 저자, 제목, 연도를 적고 없으면 이 줄 지우기)
-- 사진 분류, 일기 글, 후기 분석에 사용한 AI 모델: (모델 이름과 주소 적기)
+- 사진 분류 모델: YOLOX-s, [pet-recognition-small](https://huggingface.co/open-noodle/pet-recognition-small)
+- 일기 글 모델: [kanana-1.5-8b-instruct-2505](https://huggingface.co/kakaocorp/kanana-1.5-8b-instruct-2505)
+- 후기 분석 모델: [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B)
 
 ### 사용한 서비스와 오픈소스
 

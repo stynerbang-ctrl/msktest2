@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>그림일기 글 테스트</title>
+<style>
+body{font-family:system-ui,"Malgun Gothic",sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#26312b;background:#f7f8f5;line-height:1.6}
+h1{font-size:24px}section{background:#fff;border:1px solid #dce1da;border-radius:10px;padding:18px;margin:16px 0}
+label{display:block;margin:10px 0}input{font:inherit;padding:8px;border:1px solid #9ba79f;border-radius:6px;width:100%;box-sizing:border-box}
+button{font:inherit;padding:9px 16px;border:0;border-radius:6px;background:#256445;color:#fff;cursor:pointer;margin-right:8px}
+button:disabled{opacity:.5}.d{border-top:1px solid #dce1da;padding:12px 0}.d b{font-size:19px}.d p{margin:4px 0}
+</style></head><body>
+<h1>그림일기 글 테스트</h1>
+<section>
+<label>API 키 <input id="key" type="password" autocomplete="off"></label>
+<label>단어 2~5개 (쉼표로 구분) <input id="words" value="공놀이, 간식"></label>
+<button id="wake">서버 깨우기</button><button id="go">일기 쓰기</button>
+<p id="msg" role="status"></p></section>
+<section id="out" hidden></section>
+<script>
+const $=id=>document.getElementById(id);
+async function call(url,body){
+  const h={"X-API-Key":encodeURIComponent($("key").value.trim())};
+  if(body)h["Content-Type"]="application/json";
+  const r=await fetch(url,{method:body?"POST":"GET",headers:h,body:body&&JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof j.detail==="string"?j.detail:"서버 오류 "+r.status);
+  return j;
+}
+async function busy(label,work){
+  const t=Date.now(),sec=()=>Math.round((Date.now()-t)/1000);
+  $("wake").disabled=$("go").disabled=true;
+  $("msg").textContent=label;
+  const id=setInterval(()=>$("msg").textContent=label+" "+sec()+"초",1000);
+  try{const m=await work();clearInterval(id);$("msg").textContent=m+" ("+sec()+"초)"}
+  catch(e){clearInterval(id);$("msg").textContent="오류: "+e.message}
+  finally{$("wake").disabled=$("go").disabled=false}
+}
+$("wake").onclick=()=>busy("서버를 깨우는 중…",async()=>{await call("/ready");return"준비됐습니다."});
+$("go").onclick=()=>busy("일기를 쓰는 중…",async()=>{
+  const words=$("words").value.split(",").map(s=>s.trim()).filter(Boolean);
+  const r=await call("/diary",{keywords:words}),d=document.createElement("div");d.className="d";
+  for(const [tag,text] of [["p","단어: "+words.join(", ")],["b",r.text],["p","바른 문장: "+r.original],
+    ["p",`단어 ${r.used_words}/${words.length}개 사용 · ${r.tries}번 만에 완성 · 서버에서 ${r.seconds}초`]]){
+    const e=document.createElement(tag);e.textContent=text;d.append(e)}
+  $("out").hidden=false;$("out").prepend(d);return"완성했습니다.";
+});
+</script></body></html>
